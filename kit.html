@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Equipment</title>
+<meta name="claude:search" content="Equipment list for a jumper with the RA-1 parachute: what each item is, where it sits, what to check, its weight and serial, with a running total against the RA-1 weight limit and a link to see the item on the 3D jumper.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<style>
+#tot{position:sticky;top:0;z-index:5;background:var(--bg);padding-block:12px 10px;box-shadow:0 1px 0 var(--line)}
+#tot .l{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+#tot .num{font-size:46px}
+#tot .l span{color:var(--soft)}
+.bar{height:12px;margin-top:8px;background:#000;border-radius:2px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.bar i{position:absolute;inset:0;background:var(--sand);transform-origin:0 0;transition:transform .35s var(--out)}
+.over .bar i{background:var(--stop)}
+#why{margin-top:6px}
+h1.solo{padding-top:16px}
+#ls{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+#ls>li{scroll-margin-top:122px;background:var(--plate);border-radius:4px;box-shadow:inset 0 1px 0 #ffffff14}
+.hd{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:none!important;box-shadow:none!important;transform:none!important;padding:12px 14px;min-height:72px}
+.hd .lamp{width:22px;height:22px;justify-self:center}
+.hd b{display:block;font:800 27px/1.05 var(--disp)}
+.hd small{display:block;font:500 15px/1.3 var(--text);color:var(--soft);margin-top:3px}
+.hd .kg{font:800 24px/1 var(--disp);color:var(--sand);white-space:nowrap}
+.hd .kg.no{font:500 15px/1.2 var(--text);color:var(--soft)}
+.bd{padding:0 14px 16px;display:grid;gap:14px}
+.bd p{font-size:18px}
+.ck{display:flex;gap:14px;align-items:center;padding:12px 0;border-block:1px solid var(--line);font-size:18px;line-height:1.35;cursor:pointer}
+.ck input{width:36px;height:36px}
+.two{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px}
+.bd .row>*{flex:1 1 150px}
+#ad{width:100%;margin-top:12px;min-height:56px}
+footer{padding-block:24px 48px}
+footer p+p{margin-top:10px}
+@media(min-width:900px){#ls{grid-template-columns:1fr 1fr;align-items:start}#ad{width:auto}}
+</style></head><body>
+<div class="w"><h1 class="solo">Equipment</h1></div>
+<div id="tot"><div class="w"><div class="l"><b class="num" id="kg"></b><span>of 204 kg, the RA-1 limit</span></div><div class="bar" aria-hidden="true"><i id="fill"></i></div><p class="note" id="why" role="status"></p></div></div>
+<main class="w">
+  <p style="margin-top:14px">Tap an item to see what it is, where it sits and what to check.</p>
+  <ul id="ls"></ul>
+  <button id="ad">Add another item</button>
+</main>
+<footer class="w"><p style="font-weight:600">How a weapon, radio or rucksack is attached is decided by your rigger and jumpmaster, not by this page.</p><p class="note">Ticks and weights are shared with the checklist and stay in this browser. Weight limits: <a href="https://glomex-ms.com/wp-content/uploads/2024/04/ASNA-RA-Intruder-Family.pdf" target="_blank" rel="noopener">Airborne Systems</a>. Use your unit’s figure where it is stricter.</p></footer>
+<script>{
+const $ = i => document.getElementById(i), KEY = 'jump-check', E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// name (also the name of the saved weight row), where it sits, what it does, its check in the checklist, its part in the 3D page
+const IT = [
+  ['Jumper', 'You, in uniform and boots', 'Your own weight counts too. Weigh yourself dressed as you will jump.', 'jump0-0', 'Fit to jump: rested, no alcohol or medicine that affects judgment'],
+  ['RA-1 rig', 'On the back', 'Main parachute in the lower part, reserve in the upper part, with the harness and handles.', 'jump0-1', 'Main and reserve in date, rig checked by the jumpmaster', 'con'],
+  ['Automatic activation device', 'Inside the rig', 'Opens the reserve if you are still falling fast at a set height. It is a backup, not a plan.', 'jump0-6', 'On, and set for the landing height', 'aad'],
+  ['Helmet and goggles', 'On the head', 'Protect the head and eyes. Nothing on the helmet may be able to catch a line.', 'jump0-8', 'Helmet and goggles secure, oxygen working if ordered', 'helm'],
+  ['Wrist altimeter', 'On the wrist', 'Shows your height during the whole jump.', 'jump0-7', 'Set for the landing area', 'alt'],
+  ['Oxygen set', 'Mask on the face, bottles on the body', 'For high jumps only, when the jump height calls for it.', 'jump0-8', 'Helmet and goggles secure, oxygen working if ordered', 'oxy'],
+  ['Navigation set, GPS', 'On the chest', 'Compass and GPS on a board you can read with both hands on the toggles.', 'kit0-0', 'Charged, landing point loaded and confirmed by a second person, readable in flight', 'gps'],
+  ['Comn set', 'On the body, headset under the helmet', 'The radio, with its cable and antenna clear of handles and risers.', 'kit0-2', 'Charged, correct channel, radio check done, cables secured', 'rad'],
+  ['Weapon', 'Along the side', 'Your unit’s rigger and jumpmaster decide how it is secured.', 'kit0-1', 'Cleared and made safe as your unit orders, secured and checked by the jumpmaster', 'wpn'],
+  ['Rucksack', 'Behind the legs, on the equipment rings', 'Rides on the rings, then hangs on a lowering line and lands before you do.', 'kit0-4', 'Release and lowering line attached correctly and within reach', 'ruck']
+];
+const LAST = [['kit0-3', 'Nothing loose, nothing that can catch a handle, pin, riser or line'], ['kit0-5', 'Total weight within the RA-1 limit']];
+const K0 = ['Jumper', 'RA-1 rig', 'Rucksack', 'Weapon', 'Comn set', 'Navigation set, GPS'].map(n => ({ n, m: '', w: '' }));
+const load = () => { let o; try { o = JSON.parse(localStorage.getItem(KEY)) } catch {} o = o && typeof o === 'object' ? o : {}; o.k ??= K0; o.c ??= {}; return o };
+// the checklist page writes the same record: read it again before every change
+const change = f => { S = load(); f(S); try { localStorage.setItem(KEY, JSON.stringify(S)) } catch { UI.toast('This browser did not save that.', { bad: 1 }) } };
+let S = load(), open = '';
+const find = n => S.k.find(r => r.n === n), own = () => S.k.map((r, i) => [r, i]).filter(([r]) => !IT.some(x => x[0] === r.n));
+
+function total() {
+  const s = +S.k.reduce((a, r) => a + (+r.w || 0), 0).toFixed(1), left = +(204 - s).toFixed(1), none = S.k.filter(r => r.n && !+r.w).length;
+  UI.roll($('kg'), s + ' kg', 250);
+  $('fill').style.transform = `scaleX(${Math.min(1, s / 204)})`;
+  $('tot').classList.toggle('over', left < 0); $('kg').classList.toggle('stop-t', left < 0);
+  $('why').textContent = left < 0 ? `${-left} kg over the limit. Take weight off before you jump.` : !s ? 'Fill in the weights and they add up here.' : `${left} kg left.${none ? ` ${none} item${none > 1 ? 's have' : ' has'} no weight yet.` : ''}`;
+}
+const kilo = w => +w ? `<span class="kg">${E(w)} kg</span>` : '<span class="kg no">No weight</span>';
+const card = (key, n, where, w, on, body) => `<li data-key="${key}"><button class="hd" data-o="${key}" aria-expanded="${open === key}"><span class="lamp ${on ? 'g' : ''}"></span><span><b>${E(n)}</b><small>${where}</small></span>${w}</button>${open === key ? `<div class="bd">${body}</div>` : ''}</li>`;
+const fields = (key, r) => `<div class="two"><label>Weight, kg<input type="number" min="0" step="any" inputmode="decimal" data-f="w" data-r="${key}" value="${E(r?.w)}"></label><label>Make, serial, checked by<input data-f="m" data-r="${key}" value="${E(r?.m)}"></label></div>`;
+function draw() {
+  $('ls').innerHTML = IT.map(([n, where, d, c, t, p], i) => { const r = find(n), k = 'i' + i; return card(k, n, where, kilo(r?.w), S.c[c], `<p>${d}</p><label class="ck"><input type="checkbox" data-c="${c}" ${S.c[c] ? 'checked' : ''}><span>${t}</span></label>${fields(k, r)}${p ? `<div class="row"><button data-3="${p}">See it in 3D</button></div>` : ''}`) }).join('')
+    + own().map(([r, i]) => { const k = 'r' + i; return card(k, r.n || 'Your item', 'Added by you', kilo(r.w), 0, `<label>Name<input data-f="n" data-r="${k}" value="${E(r.n)}"></label>${fields(k, r)}<div class="row"><button data-x="${i}" data-sfx="back">Remove</button></div>`) }).join('')
+    + card('end', 'Last look, all items', LAST.every(x => S.c[x[0]]) ? 'Done' : 'Before you board', '', LAST.every(x => S.c[x[0]]), LAST.map(([c, t]) => `<label class="ck"><input type="checkbox" data-c="${c}" ${S.c[c] ? 'checked' : ''}><span>${t}</span></label>`).join(''));
+  total();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.o) { open = open === d.o ? '' : d.o; UI.flip($('ls'), draw); const h = $('ls').querySelector(`[data-o="${d.o}"]`); h?.focus({ preventScroll: true }); if (open) setTimeout(() => $('ls').querySelector(`[data-o="${d.o}"]`)?.closest('li').scrollIntoView({ block: 'start', behavior: UI.still ? 'auto' : 'smooth' }), UI.still ? 0 : 320) }
+  else if (d[3]) see(d[3]);
+  else if (d.x) { let r; change(o => { [r] = o.k.splice(+d.x, 1) }); open = ''; draw(); UI.toast(`${r.n || 'Item'} removed.`, { act: 'Undo', fn() { change(o => o.k.splice(+d.x, 0, r)); draw() } }) }
+});
+document.addEventListener('change', e => { const c = e.target.dataset.c; if (!c) return; const on = e.target.checked; change(o => o.c[c] = on); UI.sfx(on ? 'latch' : 'unlatch'); draw(); $('ls').querySelector(`[data-c="${c}"]`)?.focus({ preventScroll: true }) });
+document.addEventListener('input', e => {
+  const { f, r } = e.target.dataset; if (!f) return; const v = e.target.value;
+  change(o => { let q = r[0] === 'r' ? o.k[+r.slice(1)] : o.k.find(x => x.n === IT[+r.slice(1)][0]); if (!q) o.k.push(q = { n: IT[+r.slice(1)][0], m: '', w: '' }); q[f] = v });
+  const h = e.target.closest('li').querySelector('.hd'); if (f === 'w') h.lastElementChild.outerHTML = kilo(v); if (f === 'n') h.querySelector('b').textContent = v || 'Your item'; total();
+});
+$('ad').onclick = () => { change(o => o.k.push({ n: '', m: '', w: '' })); open = 'r' + (S.k.length - 1); draw(); $('ls').querySelector('[data-f=n]')?.focus() };
+function see(p) { try { if (parent !== self && parent.SCROP) return parent.SCROP.go('ra1', p) } catch {} location.href = 'ra1.html#' + p }
+addEventListener('storage', e => { if (e.key === KEY && !document.activeElement?.matches('input:not([type=checkbox])')) { S = load(); draw() } });
+draw();
+}</script></body></html>

@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Free Fall Jump Planner (Training)</title>
+<meta name="claude:search" content="A training planner for military free fall (HALO or HAHO) jump plans. Five short steps: pick the jump, drag the exit and opening heights, choose the aircraft and people, set the place and winds, tick the safety checks. Then present or copy the briefing.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<script>if(!window.Phone&&!UI.hosted)document.write('<script src="webphone.js"><\/script>')</script>
+<script src="grid.js"></script><script src="zones.js"></script><script src="maps.js"></script>
+<style>
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+body>h1{flex:none;padding:14px var(--pad) 2px;font-size:clamp(30px,4vw,42px)}
+
+/* the track: five steps and the briefing, with an aircraft that follows the finger */
+#nav{flex:none;position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-top:30px;background:var(--bg)}
+#nav button{flex-direction:column;justify-content:flex-start;gap:9px;min-height:62px;padding:12px 2px 6px;background:none!important;box-shadow:none!important;color:var(--soft);transform:none!important;border-radius:0;font-size:16px;border-top:1px solid var(--edge)}
+#nav button:focus-visible{outline-offset:-3px}
+#nav button[aria-current=true]{color:var(--ink)}
+#nav .st{display:flex;gap:2px;width:min(100% - 12px,92px);height:5px}
+#nav .st i{flex:1;box-shadow:inset 0 0 0 1px var(--edge);transition:background .2s}
+#nav .st i.on{background:var(--ink);box-shadow:none}
+#nav .full .st i.on{background:var(--go)}
+#craft{position:absolute;left:0;top:0;width:36px;height:36px;pointer-events:none;will-change:transform}
+#craft svg{width:36px;height:36px;display:block;transition:transform .25s var(--out)}
+
+/* steps sit side by side: swipe across */
+#form{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;border-top:1px solid var(--line);background:#0a0708}
+#form::-webkit-scrollbar{display:none}
+#form:focus-visible{outline-offset:-4px}
+.pan{flex:0 0 100%;height:100%;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-align:start;scroll-snap-stop:always}
+.sec{padding:20px var(--pad) 26px;max-width:760px;margin-inline:auto}
+#br .sec{max-width:1240px}
+.pan h2{font-size:clamp(42px,11.5vw,68px);line-height:.92;text-wrap:balance;margin-bottom:16px}
+.q{font-weight:600;margin:20px 0 9px}
+
+/* choices: big keys with a drawing */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tiles button{position:relative;display:grid;justify-items:start;align-content:end;gap:2px;min-height:84px;padding:12px 14px;text-align:start;overflow:hidden}
+.tiles b{font:800 32px/1 var(--disp)}
+.tiles span{font-size:15px;font-weight:400;line-height:1.25;color:var(--soft)}
+.tiles [aria-pressed=true] span{color:#4a3f3a}
+.tiles svg{display:block}
+.jump button{min-height:236px}
+.jump svg{width:100%;height:132px;margin-bottom:6px}
+.jump .p1{fill:none;stroke:var(--sand);stroke-width:3;stroke-dasharray:1 7;stroke-linecap:round}.jump .p2{fill:none;stroke:var(--sky);stroke-width:3.5}
+.jump [aria-pressed=true] .p1{stroke:#7a4d10}.jump [aria-pressed=true] .p2{stroke:#2f6288}
+.jump .j{fill:var(--sand)}.jump [aria-pressed=true] .j{fill:var(--act)}
+.jump [aria-pressed=true] .j{offset-distance:100%;animation:down 1.7s cubic-bezier(.4,0,.5,1)}
+@keyframes down{from{offset-distance:0%}}
+.flat button{min-height:60px;place-items:center;align-content:center}
+.craft button{grid-template-columns:minmax(0,1fr) 44px;align-items:center;align-content:center;min-height:68px}
+.craft svg{width:44px;height:44px;fill:currentColor}
+
+/* fields */
+.fl{padding:12px 0 14px}
+.more .fl{border-top:1px solid var(--line)}
+.fl label{gap:7px}
+textarea{display:block;resize:none;overflow:hidden;min-height:54px;font-size:20px;line-height:1.35;padding:12px;field-sizing:content}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button{min-height:46px;padding:6px 14px;font-size:16px}
+.hint{color:var(--soft);font-size:16px;margin-top:8px}
+.more{margin-top:22px;border-top:1px solid var(--edge)}
+.more>summary{min-height:60px;font-size:18px}
+.more>summary span{margin-left:auto;color:var(--soft);font-weight:400}
+.more:not([open])>summary{border-bottom:1px solid var(--edge)}
+
+/* heights: drag the aircraft and the canopy */
+#hts{display:grid;gap:4px 34px}
+#prof{display:block;width:100%;max-width:460px;height:auto;background:#050304;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);user-select:none;-webkit-user-select:none}
+#prof text{font:800 19px var(--disp);fill:var(--ink)}
+#prof .s{font:500 15px var(--text);fill:var(--soft)}
+#prof .big{font-size:33px}
+.grip{cursor:grab;touch-action:none;outline:none}
+.grip.idle{opacity:.55}
+.grip .hal{fill:#f4ede300;stroke:#f4ede34d;stroke-width:1.5}
+.grip:focus-visible .hal{stroke:var(--sand);stroke-width:3}
+.grip.held{cursor:grabbing}.grip.held .hal{fill:#f4ede31f;stroke:var(--ink)}
+.step{display:grid;grid-template-columns:54px minmax(0,1fr) 54px;gap:8px}
+.step textarea{text-align:center;font:800 27px/1.1 var(--disp);padding:13px 6px}
+.step button{width:54px;padding:0;font-size:28px;min-height:54px}
+@media(min-width:760px){.sec.wide{max-width:980px}#hts{grid-template-columns:460px minmax(0,1fr);align-items:start}}
+
+/* go or no go: nine ticks */
+#lights{display:flex;align-items:center;gap:14px;margin:4px 0 6px;font:800 30px/1 var(--disp)}
+#lights .lamp{width:26px;height:26px}
+.c{display:flex;gap:16px;align-items:center;min-height:62px;padding:9px 0;border-top:1px solid var(--line);font-size:19px;cursor:pointer}
+.c input{width:38px;height:38px}
+#ticks{margin-bottom:8px;border-bottom:1px solid var(--line)}
+
+/* briefing sheet */
+#br .top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;justify-content:space-between}
+#br h2{margin:0}
+.fill{margin-top:8px;color:var(--soft)}
+.fill b{font:800 24px/1 var(--disp);color:var(--ink)}
+.warn{margin:14px 0 6px;padding:12px 14px;background:var(--waitbg);border-radius:3px;font-weight:600;color:#ffe2ab;max-width:none}
+.bs{padding-top:22px;break-inside:avoid}
+.bs h3{font-size:34px;padding-bottom:8px;border-bottom:3px solid var(--ink)}
+.bs dl{margin:0}
+.bs dl>div{padding:10px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--soft);font-size:16px;line-height:1.3}
+dd{margin:2px 0 0;font-size:23px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+.bl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;color:var(--soft)}
+.bl button{min-height:44px;padding:6px 12px;font-size:16px;font-weight:500;color:var(--wait)}
+.ck{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 14px;align-items:center}
+.ck svg{width:28px;height:28px;grid-row:span 2}
+.ck dt{color:var(--ink);font-size:20px;font-weight:600}
+.ck dd{font-size:16px;color:var(--soft);font-weight:500;margin:0}
+.ck dd.go-t{color:var(--go)}
+#br details{margin-top:26px;border-top:1px solid var(--line)}
+#out{min-height:320px;font-size:16px;overflow:auto;field-sizing:fixed;user-select:text;-webkit-user-select:text}
+#clear{margin-top:14px}
+footer{margin-top:26px;padding-top:14px;border-top:1px solid var(--line);color:var(--soft);font-size:16px}
+footer strong{color:var(--ink)}
+
+/* fill from the other pages */
+.src{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.src input{grid-row:span 3}
+.src b{font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+.src b.long{font-size:16px;max-height:4.9em;overflow:auto}
+.src small{line-height:1.3}
+.pull{width:100%;margin-top:18px}
+
+/* thumb keys */
+#keys{flex:none;display:grid;grid-template-columns:minmax(88px,.42fr) minmax(0,1fr);gap:10px;padding:10px var(--pad) 14px;background:var(--bg);border-top:1px solid var(--line)}
+#keys button{min-height:62px;font-size:19px}
+#keys b{font:800 26px/1 var(--disp)}
+#keys svg,.pk svg{width:20px;height:20px;flex:none}
+#toasts{bottom:100px}
+@media(min-width:760px){#keys{grid-template-columns:200px minmax(0,460px);justify-content:center}#sheet{columns:2;column-gap:56px}#nav button{font-size:18px}}
+
+/* presenting: one section fills the screen */
+dialog.show{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:#050304;color:var(--ink);overflow:hidden}
+dialog.show[open]{display:flex;flex-direction:column}
+.show header{flex:none;display:flex;align-items:center;gap:14px;padding:10px 12px 10px var(--pad);border-bottom:1px solid var(--line)}
+.show header p{flex:1;font-size:15px;line-height:1.25;color:#ffe2ab;max-width:none}
+#slide{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px var(--pad) 40px;touch-action:pan-y}
+#slide h2{font-size:clamp(54px,14vw,120px);line-height:.88;margin-bottom:18px}
+#slide dl{margin:0;display:grid;gap:18px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+#slide dt{font-size:18px}
+#slide dd{font:800 clamp(34px,8.6vw,60px)/1.05 var(--disp);margin-top:3px}
+#slide .ck{align-content:start}
+#slide .ck dt{font:800 clamp(26px,6.4vw,42px)/1.05 var(--disp)}
+#slide .ck dd{font:500 18px/1.3 var(--text)}
+#slide .bl{font-size:18px;color:var(--wait);margin-top:14px}
+.pk{flex:none;display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:10px var(--pad) 14px;border-top:1px solid var(--line)}
+.pk button{min-height:60px}
+.pk span{font:800 24px/1 var(--disp);min-width:64px;text-align:center}
+/* keyboard open on a phone: leave the room to the field */
+@media(max-height:480px){body>h1,#nav{display:none}#keys button{min-height:48px}#keys{padding-block:6px 8px}}
+</style>
+</head>
+<body>
+<h1 class="solo">Free Fall Jump Planner</h1>
+<nav id="nav" aria-label="Steps"></nav>
+<main id="form"></main>
+<div id="keys">
+  <button id="bk" data-sfx="back"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3L6 10l7 7" fill="none" stroke="currentColor" stroke-width="3"/></svg>Back</button>
+  <button id="nx" class="go"></button>
+  <button id="pr" class="go" hidden><b>Present</b></button>
+</div>
+
+<template id="brT">
+  <div class="sec">
+    <div class="top"><div><h2>Briefing</h2><p class="fill" id="all"></p></div><button id="copy">Copy</button></div>
+    <p class="warn">Training jump plan (not for real jumps without jumpmaster approval)</p>
+    <div id="sheet"></div>
+    <details id="plain"><summary>Plain text</summary><textarea id="out" aria-label="Briefing text" readonly></textarea></details>
+    <button id="clear" class="stop">Clear all</button>
+  </div>
+</template>
+<template id="ft"><footer><p><strong>Training aid only.</strong> Real jumps follow unit SOP and current manuals, with a qualified jumpmaster's approval. Work out release points in the HARP calculator. Don't enter classified or real operational details.</p></footer></template>
+
+<script>
+// the full plan, in briefing order. Saved under section name + item name, so these words must not change
+const S=[
+["Admin",["Date and time","Training objective","Jumpmaster and assistant","DZ safety officer","Manifest and stick order"],["Jumper qualifications and currency checked"]],
+["Jump profile",["Type (HALO / HAHO)","Exit altitude","Opening altitude","DZ elevation","Altimeter settings","Day or night, equipment"],[]],
+["Aircraft",["Aircraft and exit","Run-in heading and drop airspeed","Timings","Time warnings and jump commands"],["Aircrew briefed"]],
+["Weather",["Winds aloft","Surface winds and limits","Cloud and visibility","Temperature at altitude","Sun and moon data"],["Weather within limits"]],
+["Release point and canopy",["Drop zone and impact point","Release point (from approved calculation)","Holding area and landing pattern","Stacking order"],["Release point independently checked"]],
+["Equipment and oxygen",["Parachute system and AAD settings","Altimeters, navigation, lights, radios","Oxygen system and pre-breathe"],["Jumpmaster personnel inspection done","Oxygen checks done"]],
+["Emergencies",["Abort criteria","Malfunction and off-DZ actions","Lost communications","CASEVAC, hospital, recompression chamber"],["Emergency procedures rehearsed","Medical support in place"]],
+["Coordination",["Airspace and ATC clearance","DZ markings and signals","Assembly plan"],["Airspace cleared"]]];
+const KEY="mff-plan";let d={};
+try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+d=Object.assign({},window.claude?.hot?.data||d);
+
+// five steps: what matters first, the rest under More details
+const TYPE="Jump profileType (HALO / HAHO)",EX="Jump profileExit altitude",OP="Jump profileOpening altitude",DZE="Jump profileDZ elevation",DN="Jump profileDay or night, equipment",WHEN="AdminDate and time",
+      AIR="AircraftAircraft and exit",JM="AdminJumpmaster and assistant",SO="AdminDZ safety officer",DZ="Release point and canopyDrop zone and impact point",RP="Release point and canopyRelease point (from approved calculation)",WA="WeatherWinds aloft",WS="WeatherSurface winds and limits",ABORT="EmergenciesAbort criteria",CAS="EmergenciesCASEVAC, hospital, recompression chamber";
+const TICKS=S.flatMap(([n,,c])=>c.map(k=>n+k));
+const T=[
+["Jump","What kind of jump?",[TYPE,DN,WHEN],["AdminTraining objective",TYPE,DN]],
+["Heights","Drag the aircraft and the canopy",[EX,OP,DZE],["Jump profileAltimeter settings"]],
+["Crew","Aircraft and people",[AIR,JM,SO],[AIR,"AircraftRun-in heading and drop airspeed","AircraftTimings","AircraftTime warnings and jump commands","AdminManifest and stick order"]],
+["Place","Where, and in what wind?",[DZ,RP,WA,WS],["Release point and canopyHolding area and landing pattern","Release point and canopyStacking order","WeatherCloud and visibility","WeatherTemperature at altitude","WeatherSun and moon data","CoordinationAirspace and ATC clearance","CoordinationDZ markings and signals","CoordinationAssembly plan"]],
+["Safety","Ready to go?",[...TICKS,ABORT,CAS],["EmergenciesMalfunction and off-DZ actions","EmergenciesLost communications","Equipment and oxygenParachute system and AAD settings","Equipment and oxygenAltimeters, navigation, lights, radios","Equipment and oxygenOxygen system and pre-breathe"]]];
+const END=T.length,NAME={};for(const[n,f,c]of S)for(const k of[...f,...c])NAME[n+k]=k;
+const STEP=k=>T.findIndex(t=>t[2].includes(k)||t[3].includes(k));
+const WORDS={[TYPE]:["HALO","HAHO"],[DN]:["Day","Night"],[AIR]:["ALH","Mi-17","AN-32","C-295"]};
+const PEOPLE=[JM,SO],NUMS=[EX,OP,DZE];
+const TICK='<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M0 3a3 3 0 0 1 3-3h22a3 3 0 0 1 3 3v22a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z" fill="#5bcb88"/><path d="M7 14l5 5 9-10" fill="none" stroke="#171011" stroke-width="3.6"/></svg>',
+      BOX='<svg viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="2" fill="none" stroke="#f2b84b" stroke-width="2"/></svg>',
+      PLANE='<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-17C2-17 2.600-13 2.600-9V-5L18 0V4L2.600 2.500L2 11L7 14V17L0 15.500L-7 17V14L-2 11L-2.600 2.500L-18 4V0L-2.600-5V-9C-2.600-13-2-17 0-17Z"/></svg>',
+      HELI='<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-12C4-12 5-7 5-2C5 3 2.500 5 1.500 7L1.200 16H4V18.500H-4V16H-1.200L-1.500 7C-2.500 5-5 3-5-2C-5-7-4-12 0-12Z"/><path d="M-15-17L15 11M15-17L-15 11" stroke="currentColor" stroke-width="2"/></svg>';
+// a small jump that runs when the choice is made: dotted in free fall, solid under canopy
+const RUN=(a,b)=>`<svg viewBox="0 0 150 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M4 8H20" stroke="currentColor" stroke-width="5"/><path class="p1" d="${a}"/><path class="p2" d="${b}"/><path d="M0 116H150" stroke="currentColor" stroke-width="2" opacity=".5"/><circle class="j" r="6" style="offset-path:path('${a}${b.replace("M","L")}');offset-rotate:0deg"/></svg>`;
+
+const $=i=>document.getElementById(i),form=$("form"),nav=$("nav");
+function el(t,p,props){const e=Object.assign(document.createElement(t),props);p.append(e);return e}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}count()}
+const done=i=>T[i][2].filter(k=>d[k]).length,ALL=Object.keys(NAME),filled=()=>ALL.filter(k=>d[k]).length;
+const TITLE=i=>i<END?T[i][0]:"Briefing";
+
+// ---- build once
+const inputs={},pans=[],views=[];
+const esc=s=>String(s).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+function put(k,v){const x=inputs[k];x.value=v;x.oninput();full(STEP(k))}
+// is this word already in the typed text? pick swaps it for another and keeps the rest
+const inText=(k,w)=>new RegExp("(^|[^\\w-])"+w+"(?![\\w-])","i").test(d[k]||"");
+function pick(k,w){const v=(d[k]||"").trim(),re=new RegExp("(^|[^\\w-])("+WORDS[k].join("|")+")(?![\\w-])","i");put(k,v===w?"":re.test(v)?v.replace(re,"$1"+w):v?w+", "+v:w)}
+function tiles(p,k,cls,html){const g=el("div",p,{className:"tiles "+cls});g.setAttribute("role","group");g.setAttribute("aria-label",NAME[k]);for(const w of WORDS[k]){const b=el("button",g,{type:"button",innerHTML:html(w)});b.dataset.sfx="latch";b.onclick=()=>{pick(k,w);UI.bump(b)};views.push(()=>b.setAttribute("aria-pressed",inText(k,w)))}}
+function build(){
+  const step=(i,label)=>{
+    const b=el("button",nav,{});b.dataset.sfx="move";b.onclick=()=>show(i);
+    b.innerHTML=`<span class="st" aria-hidden="true">${i<END?T[i][2].map(()=>"<i></i>").join(""):""}</span>${label}`;
+    const s=el("section",form,{className:"pan"});s.setAttribute("aria-label",TITLE(i));pans.push(s);return s};
+  T.forEach(([n,h,main,more],i)=>{
+    const s=step(i,n),w=el("div",s,{className:"sec"});el("h2",w,{textContent:h});
+    if(i===0){
+      tiles(w,TYPE,"jump",x=>x==="HALO"?RUN("M20 8Q58 10 60 40V82","M60 82Q92 92 132 112")+"<b>HALO</b><span>Long free fall, open low</span>":RUN("M20 8Q32 9 36 20","M36 20Q78 48 132 112")+"<b>HAHO</b><span>Open high, long canopy flight</span>");
+      el("p",w,{className:"q",textContent:"Day or night?"});tiles(w,DN,"flat",x=>`<b>${x}</b>`);
+      field(w,WHEN);
+      const p=el("button",w,{className:"pull",textContent:"Fill in from my other pages"});p.onclick=pull;
+    }
+    if(i===1)heights(w);
+    if(i===2){tiles(w,AIR,"craft",x=>`<b>${x}</b>${/ALH|Mi/.test(x)?HELI:PLANE}`);field(w,JM);field(w,SO)}
+    if(i===3)place(w);
+    if(i===4){
+      const l=el("div",w,{id:"lights"});l.setAttribute("role","status");l.innerHTML='<i class="lamp"></i><span></span>';
+      const g=el("div",w,{id:"ticks"});TICKS.forEach(k=>{const l=el("label",g,{className:"c"}),x=el("input",l,{type:"checkbox"});l.append(NAME[k]);inputs[k]=x;x.onchange=()=>{d[k]=x.checked;save();full(4)}});
+      field(w,ABORT);field(w,CAS);
+    }
+    const m=el("details",w,{className:"more"});el("summary",m,{innerHTML:"More details<span></span>"});
+    more.forEach(k=>{field(m,k)});
+    views.push(()=>{m.querySelector("summary span").textContent=`${more.filter(k=>d[k]).length} of ${more.length}`});
+    w.append($("ft").content.cloneNode(true));
+  });
+  const s=step(END,"Brief");s.id="br";s.append($("brT").content.cloneNode(true));s.firstElementChild.append($("ft").content.cloneNode(true));
+  const a=el("div",nav,{id:"craft"});a.setAttribute("aria-hidden","true");
+  a.innerHTML='<svg viewBox="0 0 40 40"><path d="M38 20C38 18 35 17 31 17H24L20 3H15.5L17 17L8 17.5L5 12H2L3.5 20L2 28H5L8 22.5L17 23L15.5 37H20L24 23H31C35 23 38 22 38 20Z" fill="#f4ede3"/></svg>';
+}
+function field(g,k,wrap){
+  const box=el("div",g,{className:"fl"}),l=el("label",box,{});el("span",l,{textContent:NAME[k]});const x=el("textarea",wrap?wrap(box):l,{rows:1,enterKeyHint:"next"});
+  if(wrap){x.id="x-"+ALL.indexOf(k);l.htmlFor=x.id}
+  inputs[k]=x;
+  if(NUMS.includes(k))x.inputMode="numeric";
+  if(PEOPLE.includes(k)){x.autocapitalize="words";x.spellcheck=false}
+  // one line of text, as it is saved and copied. Long text wraps
+  x.oninput=()=>{if(/[\r\n]/.test(x.value))x.value=x.value.replace(/[\r\n]+/g," ");d[k]=x.value;grow(x);save();look();if(NUMS.includes(k))profile()};
+  x.onchange=()=>{if(NUMS.includes(k)&&/^\s*[\d,. ]+\s*(ft|feet)?\s*$/i.test(x.value)){const h=height(x.value);if(h)put(k,ftText(h.v,k===DZE?"s":ref()))}full(STEP(k))};
+  x.onkeydown=e=>{if(e.key!=="Enter"||e.isComposing)return;e.preventDefault();next(x)};
+  if(k===WHEN)chip(box,"Now",()=>put(k,new Date().toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})));
+  return box;
+}
+const chip=(box,t,fn)=>{const b=el("button",box.querySelector(".chips")||el("div",box,{className:"chips"}),{type:"button",textContent:t});b.onclick=()=>fn(b);return b};
+// Enter moves on: next field, then the next step
+function next(x){
+  const p=x.closest(".pan"),L=[...p.querySelectorAll("textarea")].filter(e=>e.offsetWidth),t=L[L.indexOf(x)+1];
+  if(t)t.focus();else{x.blur();show(pans.indexOf(p)+1)}
+}
+function look(){views.forEach(f=>f())}
+const sized=CSS.supports("field-sizing","content");
+function grow(x){if(sized||!x.offsetWidth)return;x.style.height="auto";x.style.height=x.scrollHeight+"px"}
+// put the saved data on the screen
+function refill(){
+  for(const k in inputs){const x=inputs[k];if(x.type==="checkbox")x.checked=!!d[k];else{x.value=d[k]||"";grow(x)}}
+  count();look();profile();if(cur===END)make();
+}
+
+// ---- true counts
+let was=T.map((_,i)=>done(i));
+function count(){
+  T.forEach(([n,,main],i)=>{const h=done(i),b=nav.children[i];b.querySelectorAll(".st i").forEach((e,j)=>e.classList.toggle("on",!!d[main[j]]));b.classList.toggle("full",h===main.length);b.setAttribute("aria-label",`${n}, ${h} of ${main.length} filled in`)});
+  const t=TICKS.filter(k=>d[k]).length,L=$("lights");L.firstChild.className="lamp"+(t===TICKS.length?" g":t?" y":" r");L.lastChild.textContent=t===TICKS.length?"All ticked. The jumpmaster decides":`${t} of ${TICKS.length} ticked`;
+  $("all").innerHTML=`<b>${filled()} of ${ALL.length}</b> filled in. Blanks are allowed`;
+}
+// the last blank of a step has just been filled
+function full(i){
+  const h=done(i);
+  if(h===T[i][2].length&&was[i]<h){UI.sfx("done");if(!UI.still)nav.children[i].querySelectorAll(".st i").forEach((e,j)=>e.animate([{transform:"scaleY(1)"},{transform:"scaleY(3)"},{transform:"scaleY(1)"}],{duration:300,delay:j*45}))}
+  was[i]=h;
+}
+
+// ---- moving along the track
+let cur=0,aim=null,aimT=0,restT=0,lastP=0,moved=0;
+function show(i){
+  cur=Math.max(0,Math.min(END,i));aim=cur;clearTimeout(aimT);
+  keys();
+  form.scrollTo({left:cur*form.clientWidth,behavior:UI.still?"auto":"smooth"});
+  aimT=setTimeout(land,900);
+}
+// make sure it ends exactly on the step
+function land(){if(performance.now()-moved<150){aimT=setTimeout(land,160);return}aim=null;const x=pans[cur].offsetLeft-pans[0].offsetLeft;if(Math.abs(form.scrollLeft-x)>1.5)form.scrollTo({left:x,behavior:"instant"});rest()}
+function rest(){pans.forEach((s,k)=>s.inert=k!==cur)}
+function keys(){
+  [...nav.children].forEach((b,k)=>{if(k<=END)b.setAttribute("aria-current",k===cur)});
+  pans[cur].inert=false;
+  $("bk").disabled=!cur;$("nx").hidden=cur===END;$("pr").hidden=cur!==END;
+  $("nx").textContent=cur<END?"Next: "+TITLE(cur+1):"";
+  if(cur===END)make();
+}
+// the aircraft follows the finger
+function fly(){
+  const p=form.scrollLeft/(form.clientWidth||1),w=nav.children[0].offsetWidth,c=$("craft");
+  if(Math.abs(p-lastP)>.004)c.firstChild.style.transform=p<lastP?"scaleX(-1)":"";
+  lastP=p;c.style.transform=`translateX(${(p+.5)*w-18}px)`;return p;
+}
+form.addEventListener("scroll",()=>{
+  moved=performance.now();const p=fly(),r=Math.max(0,Math.min(END,Math.round(p)));
+  if(aim!==null){if(Math.abs(p-aim)<.01)aim=null}
+  else if(r!==cur){cur=r;UI.sfx("move");keys()}
+  clearTimeout(restT);restT=setTimeout(()=>{if(aim===null)land()},160);
+},{passive:true});
+for(const t of["pointerdown","wheel"])form.addEventListener(t,()=>{if(aim!==null){aim=null;clearTimeout(aimT)}},{passive:true});
+new ResizeObserver(()=>{form.scrollTo({left:cur*form.clientWidth,behavior:"instant"});fly()}).observe(form);
+addEventListener("keydown",e=>{
+  if(document.querySelector("dialog[open]")||e.target.closest?.("textarea,input,.grip")||e.ctrlKey||e.metaKey||e.altKey)return;
+  const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();UI.sfx("move");show(cur+s)}
+});
+$("bk").onclick=()=>show(cur-1);$("nx").onclick=()=>show(cur+1);
+
+// ---- heights. The drawing and the typed words are the same thing: move one and the other follows
+function height(s){
+  s=String(s||"");const fl=s.match(/\bFL\s?(\d{2,3})\b/i);if(fl)return{v:fl[1]*100,ref:"s"};
+  const m=s.match(/(\d[\d,]*(?:\.\d+)?)\s*(k\b)?\s*(m\b|met(?:er|re)s?\b)?/i);if(!m)return null;
+  let v=+m[1].replace(/,/g,"");if(m[2])v*=1000;if(m[3])v*=3.28084;
+  return{v,ref:/ground|\bagl\b/i.test(s)?"g":/sea|\ba?msl\b/i.test(s)?"s":""};
+}
+let REF="g";
+const ref=()=>height(d[EX])?.ref||height(d[OP])?.ref||REF,ftText=(v,r)=>`${Math.round(v).toLocaleString("en-US")} ft above ${r==="s"?"sea level":"ground"}`,nf=v=>Math.round(v).toLocaleString("en-US");
+const GR={[EX]:{x:110,idle:22000,n:"Exit"},[OP]:{x:236,idle:8000,n:"Opening"}};
+let TOP=30000,shown={},pr=0,held=null;
+const H=360,Y=v=>H-44-v/TOP*(H-112),V=y=>(H-44-y)/(H-112)*TOP;
+// all three heights in the reference the user chose. base is the DZ
+function read(){const r=ref(),z=height(d[DZE])?.v||0,to=h=>h?h.v+((h.ref||r)===r?0:r==="s"?z:-z):null;return{r,base:r==="s"?z:0,[EX]:to(height(d[EX])),[OP]:to(height(d[OP]))}}
+function setH(k,v){
+  const q=read(),o=k===EX?q[OP]:q[EX];v=Math.max(q.base,Math.min(k===EX||o===null?TOP:o,v));if(k===EX&&o!==null)v=Math.max(v,o);
+  if(v===q[k])return;const x=inputs[k];x.value=ftText(v,q.r);x.oninput();UI.sfx("detent");
+}
+function heights(w){
+  w.classList.add("wide");const g=el("div",w,{id:"hts"}),a=el("div",g,{}),b=el("div",g,{});
+  a.innerHTML=`<svg id="prof" viewBox="0 0 360 ${H}"><g id="pb" aria-hidden="true"></g>${[OP,EX].map(k=>`<g class="grip" data-k="${k===EX?"x":"o"}" role="slider" tabindex="0" aria-orientation="vertical" aria-label="${GR[k].n} height, feet" aria-valuemin="0"><rect x="-54" y="-34" width="108" height="68" fill="transparent"/><circle class="hal" r="27"/>${k===EX?'<path transform="translate(-26 -14) scale(1.3)" d="M2 9L0 0H4L10 7H30C36 7 40 9 40 11C40 13 36 14 30 14H10C6 14 3 12 2 9Z" fill="#f4ede3"/>':'<path d="M-20 -8C-16 -20 16 -20 20 -8L15 -5L-15 -5ZM-15 -5L0 11L15 -5" fill="#86b9dc" stroke="#86b9dc" stroke-width="1.6" fill-rule="evenodd"/>'}</g>`).join("")}</svg>`;
+  const s=a.firstChild;
+  s.querySelectorAll(".grip").forEach(e=>{
+    const k=e.dataset.k==="x"?EX:OP,at=ev=>{const r=s.getBoundingClientRect();return(ev.clientY-r.top)/r.height*H};let off=0;
+    e.addEventListener("pointerdown",ev=>{if(ev.button)return;ev.preventDefault();e.setPointerCapture(ev.pointerId);held=k;off=at(ev)-Y(read()[k]??GR[k].idle);e.classList.add("held");UI.sfx("tick")});
+    e.addEventListener("pointermove",ev=>{if(held===k)setH(k,Math.round(V(at(ev)-off)/500)*500)});
+    for(const n of["pointerup","pointercancel"])e.addEventListener(n,()=>{if(held!==k)return;held=null;e.classList.remove("held");UI.sfx("latch");full(1);profile()});
+    e.addEventListener("keydown",ev=>{const n={ArrowUp:500,ArrowRight:500,ArrowDown:-500,ArrowLeft:-500,PageUp:5000,PageDown:-5000}[ev.key];if(n){ev.preventDefault();nudge(k,n);full(1)}});
+  });
+  const sg=el("div",b,{className:"seg"});sg.setAttribute("role","group");sg.setAttribute("aria-label","Exit and opening are measured above");
+  for(const[r,t]of[["g","Above ground"],["s","Above sea level"]]){const c=el("button",sg,{type:"button",textContent:t});c.onclick=()=>{REF=r;for(const k of[EX,OP]){const h=height(d[k]);if(h&&h.ref!==r)put(k,ftText(h.v,r))}look();profile();if(d[EX]||d[OP])UI.toast(`The numbers stay the same and now mean ${t.toLowerCase()}.`)};views.push(()=>c.setAttribute("aria-pressed",ref()===r))}
+  const step=k=>box=>{const r=el("div",box,{className:"step"}),m=el("button",r,{type:"button",textContent:"−"}),x=document.createElement("div"),p=el("button",r,{type:"button",textContent:"+"});m.after(x);m.dataset.sfx=p.dataset.sfx="";m.setAttribute("aria-label",NAME[k]+", less");p.setAttribute("aria-label",NAME[k]+", more");m.onclick=()=>{nudge(k,-1);full(1)};p.onclick=()=>{nudge(k,1);full(1)};return x};
+  field(b,EX,step(EX));field(b,OP,step(OP));field(b,DZE,step(DZE));
+}
+// keys: 500 ft at a time, DZ elevation 50 ft
+function nudge(k,n){
+  const by=k===DZE?50:500;if(Math.abs(n)===1)n*=by;
+  if(k===DZE){const v=Math.max(0,Math.round((height(d[k])?.v||0)/by+n/by)*by);put(k,ftText(v,"s"));return UI.sfx("detent")}
+  const v=read()[k]??GR[k].idle;setH(k,d[k]?Math.round((v+n)/500)*500:v);
+}
+let now={},P0=null;
+function profile(){
+  const q=read(),top=Math.max(q[EX]||0,q[OP]||0);if(held===null)TOP=top>30000?Math.ceil(top/10000)*10000:30000;
+  const to={x:q[EX]??GR[EX].idle,o:q[OP]??GR[OP].idle,b:q.base,m:TOP},from={...to,...now},t0=performance.now();cancelAnimationFrame(pr);
+  const go=t=>{const k=UI.still||held?1:Math.min(1,Math.max(0,(t-t0)/300)),e=1-(1-k)**3;for(const n in to)now[n]=from[n]+(to[n]-from[n])*e;draw(q);if(k<1)pr=requestAnimationFrame(go)};go(t0);
+}
+function draw(q){
+  const y=v=>H-44-v/now.m*(H-112),yx=y(now.x),yo=y(now.o),yb=y(now.b),L=[],x=GR[EX].x,o=GR[OP].x,he=q[EX]!==null,ho=q[OP]!==null;
+  const line=(a,b,c,e,s,w,z)=>L.push(`<path d="M${a} ${b.toFixed(1)}L${c} ${e.toFixed(1)}" stroke="${s}" stroke-width="${w}"${z?` stroke-dasharray="${z}"`:""}/>`),say=(a,b,t,c,n)=>L.push(`<text x="${a}" y="${b.toFixed(1)}"${c?` class="${c}"`:""} text-anchor="${n||"start"}">${esc(t)}</text>`);
+  for(let v=0;v<=now.m+1;v+=1000){const M=v%5000===0;line(44,y(v),M?56:50,y(v),"#8d7d7a",M?2:1);if(M)say(39,y(v)+5,nf(v/1000)+"k","s","end")}
+  line(56,yb,360,yb,"#f4ede3",3);say(66,yb+22,d[DZE]?"DZ, "+(d[DZE].length>30?d[DZE].slice(0,29)+"…":d[DZE]):"DZ","s");
+  // dotted in free fall, solid under canopy
+  L.push(`<path d="M${x+28} ${yx.toFixed(1)}Q${o-4} ${(yx+8).toFixed(1)} ${o} ${(yo-16).toFixed(1)}" fill="none" stroke="#e6c48f" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round" opacity="${he&&ho?1:.35}"/><path d="M${o} ${(yo+12).toFixed(1)}Q${o+14} ${((yo+yb)/2+20).toFixed(1)} 336 ${yb.toFixed(1)}" fill="none" stroke="#86b9dc" stroke-width="3" opacity="${ho?1:.35}"/>`);
+  if(he)say(80,yx-30,nf(q[EX])+" ft","big");else say(80,yx-34,"Drag to set the exit","s");
+  if(ho)say(o-34,yo+8,nf(q[OP])+" ft","","end");else say(o-34,yo+6,"Drag to set the opening","s","end");
+  if(he&&ho){if(q[EX]-q[OP]>4500)say(o-22,(yx+yo)/2+14,nf(q[EX]-q[OP])+" ft free fall","s","end");if(q[OP]-q.base>4500)say(o-6,(yo+yb)/2+18,nf(q[OP]-q.base)+" ft under canopy","s","end")}
+  $("pb").innerHTML=L.join("");
+  document.querySelectorAll(".grip").forEach(e=>{const k=e.dataset.k==="x"?EX:OP;e.setAttribute("transform",`translate(${GR[k].x} ${(k===EX?yx:yo).toFixed(1)})`);e.classList.toggle("idle",q[k]===null);e.setAttribute("aria-valuemax",TOP);e.setAttribute("aria-valuenow",Math.round(q[k]??0));e.setAttribute("aria-valuetext",d[k]||"Not set")});
+}
+
+// ---- the place: phone location, the HARP map, or a link from a map app
+const F5=p=>`${(+p[0]).toFixed(5)}, ${(+p[1]).toFixed(5)}`;
+function harp(){
+  let h=null,p=null;try{h=JSON.parse(localStorage.getItem("harp-calc"))}catch{}try{p=JSON.parse(localStorage.getItem("harp-place"))}catch{}
+  if(!h)return null;const m=h.m||{},o=m.o,z=m.dz||[0,0];return{h,m,ex:!!h.ex,dz:o&&p?[+o[0]+z[1]/111320,+o[1]+z[0]/(111320*Math.cos(o[0]*Math.PI/180))]:null};
+}
+// new coordinates replace old ones and keep the words around them
+function setDZ(p){const v=(d[DZ]||"").trim(),old=v.match(/-?\d{1,2}\.\d{2,}\s*,\s*-?\d{1,3}\.\d{2,}/);put(DZ,old?v.replace(old[0],F5(p)):v?v+", "+F5(p):F5(p))}
+function place(w){
+  const b=field(w,DZ);
+  if(Maps.can()){const c=chip(b,"Use my location",async()=>{c.disabled=true;c.textContent="Finding you...";try{setDZ(await Maps.locate());UI.sfx("done")}catch(e){UI.toast(e.message,{bad:1,ms:6000})}c.disabled=false;c.textContent="Use my location"})}
+  chip(b,"ESM or DSM grid",()=>{const v=Maps.parse(d[DZ]),at=Array.isArray(v)?v:harp()?.dz||[27.1767,78.0081];Grid.open({at,use:[["Use this place",p=>{setDZ(p);UI.sfx("done")}]]})});
+  if(Zones.list().length)chip(b,"My drop zones",()=>{const L=Zones.list(),n=el("div",null,{className:"mapsheet"}),D=UI.sheet("My drop zones",n);for(const z of L){const k=el("button",n,{type:"button",className:"wide",textContent:z.n||"Drop zone"});k.onclick=()=>{D.close();setDZ(z.c);UI.sfx("done")}}});
+  const hm=chip(b,"From the HARP map",()=>{const h=harp();if(!h?.dz)return UI.toast("Set a DZ on the HARP map first.",{act:UI.inShell?"Open it":"",fn:()=>UI.go("harp")});setDZ(h.dz)});
+  const mp=chip(b,"Open in maps",()=>{const p=Maps.parse(d[DZ]);if(Array.isArray(p))Maps.open([{n:"DZ",la:p[0],lo:p[1]}])});views.push(()=>mp.hidden=!Array.isArray(Maps.parse(d[DZ])));
+  el("p",b,{className:"hint",textContent:"You can paste a link from Google Maps, Apple Maps or Google Earth."});
+  const x=inputs[DZ];x.addEventListener("change",()=>{const v=x.value.trim();if(!/https?:\/\//.test(v))return;const p=Maps.parse(v);if(Array.isArray(p)){put(DZ,F5(p));UI.toast("Took the coordinates from the link.")}else if(p==="short")UI.toast("A short link hides the coordinates. Open it, then copy the numbers.",{bad:1,ms:7000})});
+  x.addEventListener("paste",()=>setTimeout(()=>x.dispatchEvent(new Event("change"))));
+  field(w,RP);
+  const a=field(w,WA);chip(a,"Take the HARP winds",()=>{const t=winds();if(!t)return UI.toast("There are no winds on the HARP page yet.");const old=d[WA]||"";put(WA,t);UI.toast(harp().ex?"These are the example winds from the HARP page.":"Winds taken from the HARP page.",{act:"Undo",fn:()=>put(WA,old)})});
+  field(w,WS);
+}
+function winds(){const h=harp();return(h?.h.winds||[]).filter(r=>r.a!==""&&r.v!==""&&r.d!=="").map(r=>[+r.a,+r.v,+r.d]).sort((a,b)=>a[0]-b[0]).map(r=>`${nf(r[0])} ft: ${r[1]} kt from ${r[2]}°`).join("; ")}
+
+// ---- fill in from the stick planner and the HARP page. The user sees every value and ticks what to take
+function pull(){
+  const L=[],add=(k,v,from,sure)=>{if(v&&String(v).trim()&&!L.some(r=>r.k===k)&&d[k]!==v)L.push({k,v:String(v).trim(),from,sure:sure&&!d[k]})};
+  const h=harp();let s=null;try{s=JSON.parse(localStorage.getItem("jump-stick-planner"))}catch{}
+  const ex="may be the example";
+  if(s?.prog){const p=s.prog,own=!(+p.exit===12000&&p.ac==="ALH"&&!p.dz&&!p.jm);add(WHEN,p.date,"Stick planner",1);add(JM,p.jm,"Stick planner",1);add(DZ,p.dz,"Stick planner",1);add(AIR,p.ac,"Stick planner"+(own?"":", "+ex),own);if(+p.exit&&(own||!h||h.ex))add(EX,ftText(+p.exit,"g"),"Stick planner"+(own?"":", "+ex),own)}
+  if(h){const f=h.ex?"HARP page, "+ex:"HARP page",y=!h.ex,q=h.h;add(TYPE,(q.mode||"").toUpperCase(),f,y);if(+q.exit)add(EX,ftText(+q.exit,"g"),f,y);if(+q.open)add(OP,ftText(+q.open,"g"),f,y);if(h.dz)add(DZ,F5(h.dz),"HARP map",y);if(q.run!==""&&q.run!=null)add("AircraftRun-in heading and drop airspeed",`Run-in ${q.run}° true${h.m.tas?`, ${h.m.tas} kt`:""}`,f,y);add(WA,winds(),f,y)}
+  if(!L.length)return UI.toast("Nothing new on the stick planner or the HARP page.");
+  const b=el("div",document.createDocumentFragment(),{});el("p",b,{className:"note",textContent:"Tick what to take, and check each value. The release point is not taken: it must come from your approved calculation."});
+  const box=el("div",b,{});box.style.marginTop="12px";
+  L.forEach(r=>{const l=el("label",box,{className:"src"});r.x=el("input",l,{type:"checkbox",checked:r.sure});el("small",l,{textContent:NAME[r.k]});el("b",l,{textContent:r.v,className:r.v.length>60?"long":""});el("small",l,{textContent:r.from+(d[r.k]?`. Replaces: ${String(d[r.k]).slice(0,50)}`:"")})});
+  const go=el("button",b,{className:"go pull"}),n=()=>{const c=L.filter(r=>r.x.checked).length;go.textContent=c?`Fill in ${c}`:"Tick something to fill in";go.disabled=!c};n();box.onchange=n;
+  const D=UI.sheet("From my other pages",b);
+  go.onclick=()=>{const bak={...d},T2=L.filter(r=>r.x.checked);for(const r of T2)d[r.k]=r.v;save();was=T.map((_,i)=>done(i));refill();D.close();UI.sfx("done");UI.toast(`Filled in ${T2.length}.`,{act:"Undo",fn(){d=bak;save();was=T.map((_,i)=>done(i));refill()}})};
+}
+
+// ---- briefing: what is filled in, then what is still blank
+function sheet(list,i,go){
+  const[n,f,c]=S[i],dl=el("dl",list,{}),no=f.filter(k=>!d[n+k]);
+  f.filter(k=>d[n+k]).forEach(k=>{const r=el("div",dl,{});el("dt",r,{textContent:k});el("dd",r,{textContent:d[n+k]})});
+  c.forEach(k=>{const r=el("div",dl,{className:"ck"}),on=!!d[n+k];r.innerHTML=on?TICK:BOX;el("dt",r,{textContent:k});el("dd",r,{textContent:on?"Ticked":"Not ticked",className:on?"go-t":"wait-t"})});
+  if(no.length){const b=el("div",list,{className:"bl"});if(go){el("span",b,{textContent:"Blank:"});no.forEach(k=>{el("button",b,{textContent:k}).onclick=()=>jump(n+k)})}else b.textContent="Not filled in: "+no.join(". ")}
+}
+function jump(k){const x=inputs[k],m=x.closest("details");if(m)m.open=true;show(STEP(k));(x.closest(".fl")).scrollIntoView({block:"nearest",inline:"nearest"});setTimeout(()=>x.focus({preventScroll:true}),UI.still?0:420)}
+function make(){
+  $("out").value="TRAINING JUMP PLAN (not for real jumps without jumpmaster approval)\n"+S.map(([n,f,c])=>"\n"+n.toUpperCase()+"\n"+f.map(k=>k+": "+(d[n+k]||"-")).concat(c.map(k=>(d[n+k]?"[x] ":"[ ] ")+k)).join("\n")).join("\n");
+  const w=$("sheet");w.textContent="";
+  S.forEach(([n],i)=>{const s=el("section",w,{className:"bs"});el("h3",s,{textContent:n});sheet(s,i,1)});
+}
+
+// ---- present: one section at a time, large
+$("pr").onclick=()=>{
+  const D=el("dialog",document.body,{className:"show"});D.setAttribute("aria-label","Briefing, presenting");
+  D.innerHTML='<header><p>Training jump plan (not for real jumps without jumpmaster approval)</p><button class="icon" data-sfx="back" aria-label="Close">✕</button></header><div id="slide" tabindex="0"></div><div class="pk"><button data-s="-1" data-sfx="">Back</button><span role="status"></span><button data-s="1" class="go" data-sfx="">Next</button></div>';
+  const box=D.querySelector("#slide"),[bk,nx]=D.querySelectorAll("[data-s]");let i=0,x0=null;
+  const put=s=>{
+    const j=i+s;if(j<0){UI.sfx("deny");return}if(j>7){D.close();return}
+    i=j;box.textContent="";el("h2",box,{textContent:S[i][0]});sheet(box,i);box.scrollTop=0;
+    D.querySelector(".pk span").textContent=`${i+1} of 8`;bk.disabled=!i;nx.textContent=i===7?"Close":"Next";
+    if(s){UI.sfx("move");if(!UI.still)[...box.children].forEach((e,k)=>e.animate([{opacity:0,transform:`translateX(${s*70}px)`},{opacity:1,transform:"none"}],{duration:300,delay:k*40,fill:"backwards",easing:"cubic-bezier(.16,1,.3,1)"}))}
+  };
+  bk.onclick=()=>put(-1);nx.onclick=()=>put(1);D.querySelector(".icon").onclick=()=>D.close();
+  box.addEventListener("pointerdown",e=>x0=[e.clientX,e.clientY]);
+  box.addEventListener("pointerup",e=>{if(!x0)return;const dx=e.clientX-x0[0],dy=e.clientY-x0[1];x0=null;if(Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy)*1.6)put(dx<0?1:-1)});
+  box.addEventListener("pointercancel",()=>x0=null);
+  D.addEventListener("keydown",e=>{const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(s&&!(s>0&&i===7)){e.preventDefault();put(s)}});
+  D.addEventListener("close",()=>D.remove());
+  put(0);D.showModal();box.focus({focusVisible:false});
+};
+
+build();refill();keys();rest();fly();
+document.querySelectorAll("details.more").forEach(m=>m.addEventListener("toggle",()=>m.querySelectorAll("textarea").forEach(grow)));
+document.fonts?.ready.then(()=>{fly();document.querySelectorAll(".fl textarea").forEach(grow)});
+window.claude?.hot?.snapshot(()=>d);
+
+$("copy").onclick=async()=>{
+  const b=$("copy"),out=$("out");make();
+  try{await navigator.clipboard.writeText(out.value);b.textContent="Copied";UI.sfx("ok")}
+  catch(x){$("plain").open=true;out.focus();out.select();out.scrollIntoView({block:"center"});b.textContent="Select and copy below"}
+  setTimeout(()=>b.textContent="Copy",4000);
+};
+UI.hold($("clear"),()=>{
+  const bak=d;d={};save();was=T.map(()=>0);refill();
+  UI.toast("Plan cleared.",{act:"Undo",fn(){d=bak;save();was=T.map((_,i)=>done(i));refill()}});
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jump stick planner</title>
+<meta name="claude:search" content="A parachute jump manifest and stick planner. You list jumpers with jump profile, exit and opening height, group and number of jumps, set the sorties and seats, and it fills each sortie and puts the stick in exit order. Dark screens like a night cabin: the aircraft seen from above with every jumper as a token in exit order, then jumpers, sorties and rules. Drag or tap a jumper to move, swap or take off. With checks and copy as text. Also known as a load manifest, jump roster or exit order planner.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<style>
+/* frame: one scrolling area with the top bar in it, console under the thumb */
+html,body{height:100%}
+body{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#top{position:sticky;top:0;background:var(--bg);padding-block:10px;z-index:6;box-shadow:0 1px 0 var(--line)}
+#top .w{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;justify-content:space-between}
+#nav{flex:0 1 460px}
+main{overflow:hidden auto;overscroll-behavior:contain;position:relative;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#toasts{bottom:calc(var(--con,90px) + 12px)}
+dialog #toasts{bottom:14px}
+.lead{margin-top:8px;color:var(--soft)}
+.step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;border-radius:3px;background:#070506;box-shadow:inset 0 0 0 1px var(--edge)}
+.step input{box-shadow:none;background:none;text-align:center;padding-inline:2px;font:800 26px/1 var(--disp)}
+.step input:focus{box-shadow:inset 0 0 0 2px var(--sand)}
+.step input::placeholder{font:500 16px/1 var(--text)}
+.step button{padding:0;font-size:26px;font-weight:500}
+@media(max-width:700px){
+  #nav{flex:1 1 100%}
+  #nav button{padding-inline:6px}
+}
+
+/* sortie tabs */
+#tabs{position:sticky;top:var(--top,0px);z-index:5;background:var(--bg);padding-block:8px}
+#tabs .seg{width:fit-content;max-width:100%}
+#tabs .seg button{flex:0 0 auto;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:3px 12px;min-width:124px;min-height:54px;padding:7px 12px;text-align:left}
+#tabs .seg b{font:800 21px/1 var(--disp)}
+#tabs .mk{width:14px;height:14px;align-self:center}
+#tabs .pips{grid-column:1/-1}
+#tabs button.over{outline:3px dashed var(--sand);outline-offset:-3px;color:var(--ink)}
+.dragging #tabs .seg button:not([aria-current=true]){color:var(--ink);background:var(--plate2)!important}
+.pips{display:flex;gap:2px;height:7px}
+.pips i{flex:1 1 0;max-width:9px;background:#4b3f40;border-radius:1px}
+.pips i.f{background:var(--sand)}
+.pips i.o{background:var(--stop)}
+[aria-current=true] .pips i{background:#b9ab9b}
+[aria-current=true] .pips i.f{background:var(--act)}
+[aria-current=true] .pips i.o{background:#c2261b}
+
+/* warning marks: a triangle for care, a square with a bar for wrong */
+.mk{display:block;flex:none;width:18px;height:18px}
+.mk.y{fill:var(--wait)}.mk.r{fill:var(--stop)}.mk.g{fill:var(--go)}
+
+/* heading over the aircraft */
+#head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;padding-top:10px}
+#head p{color:var(--soft);line-height:1.35;margin-top:5px;overflow-wrap:anywhere}
+#head p b{color:var(--ink)}
+.mini{display:block;width:68px;height:68px;overflow:visible}
+.mini path,.mini line,.mini circle{stroke:var(--sand);stroke-width:1.4;fill:#1c1617}
+.mini .thin{stroke-width:1;fill:none}
+#head button.ac{background:none;box-shadow:none;padding:0;min-height:0;display:grid;gap:0;justify-items:center;font-size:15px;color:var(--sand)}
+#hint{margin-top:10px}
+
+/* the aircraft. .v stands on end for a phone, .h lies across a wide screen */
+#stick{position:relative;overflow:clip;padding-block:6px}
+.craft{position:relative;margin-inline:auto;width:100%}
+.craft.h{width:max-content;max-width:100%}
+.hull{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transition:transform .42s var(--out);pointer-events:none}
+.craft.rev .hull{transform:rotate(180deg)}
+.hull .skin{fill:#231c1d;stroke:#7d6e6b;stroke-width:1.5}
+.hull .wing{fill:#1a1415;stroke:#5a4c4b;stroke-width:1.5}
+.hull .deck{fill:#0b0809;stroke:#000;stroke-width:3}
+.hull .thin{fill:none;stroke:#4a3e3e;stroke-width:1.5}
+.hull .rib{fill:none;stroke:#5a4c4b;stroke-width:1.5}
+.hull .glass{fill:#26343f;stroke:#7d6e6b;stroke-width:1.5}
+.hull .ramp{fill:#30282a;stroke:#a08f8a;stroke-width:1.5}
+.hull .arrow{fill:none;stroke:var(--sand);stroke-width:3.5;stroke-linecap:square}
+.hull .gap{stroke:#0b0809;stroke-width:18;fill:none}
+.way{position:absolute;z-index:1;font:800 20px/1 var(--disp);color:var(--ink);white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none}
+.cab{position:relative;display:grid;gap:14px;align-content:start;padding-block:10px 9px}
+.h .cab{display:flex;gap:22px;padding-inline:7px;min-height:236px;min-width:300px}
+.pass{display:grid;gap:8px;align-content:start}
+.h .pass{flex:none;grid-template-rows:minmax(54px,auto) 1fr;min-width:150px}
+.h .empty{flex:none}
+.h .pass+.pass{border-left:2px solid var(--sand);padding-left:20px}
+.alt{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;line-height:1.3;color:var(--soft);font-size:16px;max-width:none}
+.alt b{font:800 30px/1 var(--disp);color:var(--ink)}
+.v .pass+.pass .alt{border-top:2px solid var(--sand);padding-top:10px}
+.pass ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.v .pass ol{grid-template-columns:repeat(var(--c,2),minmax(0,1fr));grid-auto-rows:minmax(60px,auto)}
+.h .pass ol{grid-template-rows:repeat(var(--c,2),minmax(98px,auto));grid-auto-flow:column;grid-auto-columns:var(--cell,130px)}
+.v li.unit{grid-column:1/-1}
+.h li.unit{grid-row:1/-1;grid-column:span var(--n,1)}
+.pass li{display:grid}
+
+/* a jumper token */
+.tok{width:100%;height:100%;min-height:58px;padding:5px 8px 5px 5px;text-align:left;justify-content:start;align-content:center;touch-action:pan-y;box-shadow:inset 0 1px 0 #ffffff24,inset 0 0 0 1px #75655f,0 3px 0 #000;-webkit-touch-callout:none;cursor:grab}
+.tok.solo1{display:grid;grid-template-columns:44px minmax(0,1fr);gap:7px;align-items:center}
+.fig{display:block;width:44px;height:44px;flex:none}
+.fig .b{transform:rotate(var(--face,0deg));transform-origin:24px 24px}
+.fig .pk{fill:#54443f}.fig .sh{fill:#85726b}.fig .hd{fill:var(--ink)}.fig .gg{fill:none;stroke:#2c5877;stroke-width:4;stroke-linecap:round}
+.fig text{font:800 23px var(--disp);fill:var(--dark);text-anchor:middle}
+.who{display:block;font:600 20px/1.04 var(--disp);letter-spacing:.012em;overflow-wrap:break-word;text-wrap:balance}
+.d{display:block;font-size:14px;font-weight:500;line-height:1.22;color:var(--soft);margin-top:2px;overflow-wrap:anywhere}
+.tok[aria-pressed=true] .d{color:#54443f}
+.tok[aria-pressed=true] .hd{fill:var(--act)}
+.tok[aria-pressed=true] .fig text{fill:#fff}
+.h .tok.solo1{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:2px;padding:5px 5px 7px}
+.h .tok{touch-action:pan-y}
+.tgt .tok:not([aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--sand),0 3px 0 #000}
+/* a group: one plate, stitched together, one exit number */
+.tok.grp{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:4px;padding:6px 8px 8px}
+.tok.grp::after{content:"";position:absolute;inset:3px;border:2px dashed var(--sand);border-radius:3px;pointer-events:none}
+.tok.grp{position:relative}
+.tok.grp[aria-pressed=true]::after{border-color:var(--act)}
+.tie{font-weight:700;font-size:15px;line-height:1.2;color:var(--sand);padding:3px 5px 0}
+.tok[aria-pressed=true] .tie{color:var(--act)}
+.mem{display:grid;gap:4px 6px;grid-template-columns:repeat(var(--m,2),minmax(0,1fr))}
+.mem>span{display:grid;grid-template-columns:44px minmax(0,1fr);gap:7px;align-items:center}
+.h .mem>span{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:2px}
+.h .tok.grp{align-content:start;padding:7px 7px 8px}
+.h .mem{gap:7px 6px;align-content:space-around}
+.h .mem .fig{width:38px;height:38px}
+/* where a dragged jumper will stand */
+.slot .tok{background:#e6c48f1c;box-shadow:inset 0 0 0 2px var(--sand)}
+.slot .tok>*{opacity:.42}
+.slot.landing .tok{visibility:hidden}
+.empty{min-height:56px;width:100%;background:none;box-shadow:inset 0 0 0 1px var(--edge);display:flex;flex-wrap:wrap;justify-content:flex-start;gap:4px 12px;padding:8px 12px;text-align:left;font-size:16px}
+.empty .seats{display:flex;flex-wrap:wrap;gap:3px}
+.empty .seats i{width:15px;height:15px;border-radius:2px 2px 5px 5px;box-shadow:inset 0 0 0 1.5px var(--edge),inset 0 5px 0 #4b3f40}
+.h .empty{width:124px;flex-direction:column;justify-content:center;align-items:flex-start;align-self:stretch}
+.none{color:var(--soft);padding:6px 2px;align-self:center}
+#real{color:var(--soft);font-size:15px;padding-top:6px}
+
+/* jumpers who are not on this sortie */
+#bench{margin-top:14px;padding-block:12px 14px;background:var(--deck)}
+#bench .bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 8px;scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:52px;max-width:210px;padding:6px 12px 6px 6px;gap:9px;text-align:left;justify-content:start;touch-action:pan-x;box-shadow:inset 0 1px 0 #ffffff1c,inset 0 0 0 1px #75655f,0 3px 0 #000;-webkit-touch-callout:none;cursor:grab}
+.chip .fig{width:36px;height:36px}
+.chip .hd{fill:#b3a69a}
+.chip[aria-pressed=true] .hd{fill:var(--act)}
+.chip[aria-pressed=true] .d{color:#54443f}
+@media(min-width:1000px){#head{padding-top:0}#head .mini{width:58px;height:58px}#stick{padding:0}#tabs{padding-block:8px 6px}}
+@media(min-width:860px){#chips{flex-wrap:wrap;max-height:210px;overflow:auto}}
+#foot{display:flex;flex-wrap:wrap;gap:10px;padding-block:16px 4px}
+#foot button{flex:1 1 150px;max-width:260px}
+#lift{position:fixed;z-index:80;left:0;top:0;pointer-events:none;will-change:transform}
+#lift>*{box-shadow:inset 0 0 0 2px var(--sand),0 18px 34px #000;background:#3a3031;transform:rotate(-1.5deg) scale(1.04);transition:transform .16s var(--out)}
+.dragging,.dragging *{cursor:grabbing!important}
+.dragging main{touch-action:none}
+
+/* console */
+#con{background:var(--deck);box-shadow:0 -1px 0 #ffffff24,0 -14px 30px #000a;z-index:7;padding-bottom:env(safe-area-inset-bottom,0px)}
+#con>.w{display:grid;gap:8px;padding-block:8px 11px}
+#ws{justify-content:flex-start;background:none;box-shadow:none;padding:4px 0;min-height:44px;width:100%;text-align:left;gap:11px}
+#ws span{flex:1 1 auto}
+#ws small{display:block;font:500 15px/1.25 var(--text);color:#ffb3ab}
+#ws::after{content:"";width:10px;height:10px;margin:4px 8px 0 0;border:solid var(--sand);border-width:3px 0 0 3px;transform:rotate(45deg);transition:transform .2s var(--out);flex:none}
+#ws[aria-expanded=true]::after{transform:translateY(-5px) rotate(225deg)}
+#warn{list-style:none;margin:0;padding:0 0 4px;max-height:min(38dvh,300px);overflow:auto;overscroll-behavior:contain;display:grid;gap:2px}
+#warn[hidden]{display:none}
+#warn li{border-top:1px solid var(--line)}
+#warn li>*{display:flex;gap:11px;align-items:flex-start;padding:9px 2px;min-height:44px;font-weight:500;text-align:left;line-height:1.4;width:100%;justify-content:flex-start}
+#warn button{background:none;box-shadow:none}
+#warn .mk{margin-top:3px}
+#warn u{text-decoration-color:var(--edge);text-underline-offset:3px}
+#msg{font-size:15px;line-height:1.3;color:var(--wait);display:flex;gap:10px;align-items:center}
+#keys{display:flex;gap:8px}
+#keys button{padding-inline:12px}
+#make{flex:1 1 auto}
+#act{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#act p{grid-column:1/4;align-self:center;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#act button,#act select{padding-inline:6px;font-weight:600;font-size:16px}
+#act select{appearance:none;background:var(--plate2);box-shadow:inset 0 0 0 1px var(--edge),0 3px 0 #000;text-align:center;text-align-last:center}
+#act .wide{grid-column:span 4}
+#off{min-height:74px;display:grid;place-items:center;border:2px dashed var(--edge);border-radius:4px;font-weight:600;text-align:center;padding:8px 14px}
+#off.over{border-color:var(--ink);background:var(--ink);color:var(--dark)}
+@media(min-width:860px){
+  #con>.w{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 24px}
+  #warn{grid-column:1/-1;order:-1}
+  #msg{grid-column:1;justify-self:end;text-align:right}
+  #con:has(#ws:not([hidden])) #msg{grid-column:1/-1;order:-1;justify-self:end}
+  #keys,#act,#off{grid-column:2}
+  #keys button{padding-inline:20px}
+  #make{min-width:190px}
+  #act{grid-template-columns:minmax(120px,300px) repeat(5,auto)}
+  #act p{grid-column:auto}
+  #act .wide{grid-column:span 4}
+  #act button,#act select{padding-inline:18px}
+  #act .done{order:9}
+  #off{min-width:440px;min-height:56px}
+}
+
+/* a low frame, such as the app shell on a phone: the top bar scrolls away and the rest is tighter */
+@media(max-height:760px){
+  #top{position:static;padding-block:6px}
+  #tabs{top:0;padding-block:6px}
+  .jh{top:0!important}
+  #head{padding-top:4px}
+  #head .mini{width:52px;height:52px}
+  #con>.w{gap:4px;padding-block:3px 9px}
+  #msg{font-size:14px;line-height:1.25}
+  #msg .mk{display:none}
+}
+/* the shell's round Menu key reaches over the middle of the lower edge */
+@media(max-width:899px){html.in #con{padding-bottom:15px}}
+
+/* the other three screens */
+.sec{padding-block:18px 24px}
+.head2{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+/* jumps wanted against seats */
+.bal{display:grid;gap:7px;flex:1 1 190px;max-width:520px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bal p{display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline;color:var(--soft)}
+.bal b{font:800 28px/1 var(--disp);color:var(--ink);margin-right:5px}
+.tape{position:relative;height:20px;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%) 0 100%/100% 6px no-repeat}
+.tape i{position:absolute;left:0;top:0;height:11px;width:100%;transform-origin:0 50%;background:var(--sand);transition:transform .35s var(--out)}
+.tape u{position:absolute;top:-4px;bottom:0;left:0;width:100%;transition:transform .35s var(--out)}
+.tape u::before{content:"";position:absolute;left:-2px;top:0;bottom:0;width:4px;background:var(--ink)}
+#tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+#tools label{grid-column:1/-1}
+#tools button{padding-inline:6px}
+#ros{margin-top:14px}
+.j{display:grid;grid-template-columns:minmax(0,1fr) 126px 46px;gap:0 8px;align-items:center;padding-block:6px;border-top:1px solid var(--line)}
+.j .nm{font:600 21px/1.1 var(--disp);letter-spacing:.012em;min-height:44px;padding:6px 8px;background:none;box-shadow:inset 0 -1px 0 var(--edge);border-radius:0}
+.j .nm:focus{background:#070506;box-shadow:inset 0 0 0 2px var(--sand)}
+.j .nm::placeholder{font:500 17px var(--text)}
+.j .sm{grid-column:1;grid-row:2;padding:3px 8px 0;font-size:15px;line-height:1.3;color:var(--soft);cursor:pointer}
+.j .nm{grid-column:1/3;grid-row:1}
+.j .st{grid-column:2;grid-row:2;margin-top:7px}
+.j .more{grid-row:1/3}
+.j .more{grid-column:3;padding:0;height:calc(100% - 4px)}
+.j .more::before{content:"";width:10px;height:10px;border:solid var(--sand);border-width:3px 3px 0 0;transform:rotate(45deg);margin-left:-5px}
+.st{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;background:#070506;border-radius:3px;box-shadow:inset 0 0 0 1px var(--edge)}
+.st button{padding:0;font-size:24px;font-weight:500}
+.st span{font:800 28px/1 var(--disp)}
+.st.big{grid-template-columns:48px 1fr 48px}
+@media(min-width:860px){
+  #tools{grid-template-columns:minmax(200px,340px) auto auto auto 1fr;align-items:end}
+  #tools label{grid-column:auto}
+  #tools button{padding-inline:18px}
+  .jh,.jw{display:grid;grid-template-columns:34px minmax(150px,2fr) minmax(150px,1.5fr) 96px 96px 78px 78px 126px 46px;gap:0 8px;align-items:center}
+  .jh{position:sticky;top:var(--top,0px);z-index:3;background:var(--bg);padding-block:10px 8px;font-weight:600;font-size:15px;color:var(--soft)}
+  .jw{padding-block:5px;border-top:1px solid var(--line)}
+  .jw>b{font:800 22px/1 var(--disp);color:var(--soft);text-align:center}
+  .jw input,.jw select{min-height:44px;padding:6px 10px}
+  .jw .nm{font:600 21px/1.1 var(--disp);letter-spacing:.012em}
+  .jw .nm::placeholder{font:500 17px var(--text)}
+  .jw button{min-height:44px}
+  .jw .rm{padding:0;font-size:22px}
+}
+/* sheets */
+.edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}
+.edit>.all{grid-column:1/-1}
+.edit .nm{font:600 26px/1.1 var(--disp)}
+.pick{display:flex;flex-wrap:wrap;gap:8px}
+.pick button{min-width:52px;padding-inline:14px}
+.foot2{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:sticky;bottom:0;background:var(--deck);padding-block:10px 4px}
+.list{display:grid;gap:6px;margin-top:12px}
+.list button{justify-content:space-between;text-align:left;min-height:52px}
+.list span{overflow-wrap:anywhere}
+.list small{color:var(--soft);font-weight:500;font-size:15px;flex:none}
+/* sorties */
+#air{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+#air button{display:grid;justify-items:center;gap:2px;padding:10px 4px 9px;font:800 23px/1 var(--disp)}
+#air .mini{width:min(100%,150px);height:auto;aspect-ratio:1}
+#air [aria-pressed=true] .mini path,#air [aria-pressed=true] .mini line,#air [aria-pressed=true] .mini circle{stroke:var(--dark);fill:#cfc2b2}
+#air [aria-pressed=true] .mini .thin{fill:none}
+#prog{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:14px;margin-top:16px}
+#so{margin-top:10px}
+#so .s{display:grid;grid-template-columns:44px minmax(0,1.1fr) minmax(0,1fr);gap:6px 12px;align-items:end;border-top:1px solid var(--line);padding-block:12px 14px}
+#so .s>b{font:800 46px/1 var(--disp);text-align:center;color:var(--sand);align-self:center}
+#so .g{grid-column:2/-1;display:grid;gap:6px;color:var(--soft);font-size:15px}
+#so .pips{height:10px}
+#so .pips i{max-width:16px}
+@media(max-width:560px){#air{grid-template-columns:repeat(2,minmax(0,1fr))}#air .mini{width:104px}}
+@media(min-width:860px){#so .s{grid-template-columns:60px 190px 170px minmax(0,1fr);gap:6px 24px;align-items:center}#so .g{grid-column:auto}}
+#share{margin-top:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#share label{flex:0 1 200px}
+@media(max-width:560px){#share label{flex:1 1 130px}#share button#deal{flex:1 1 100%}}
+/* rules */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px 64px}
+#rank{list-style:none;padding:0;margin:16px 0}
+#rank li{display:grid;grid-template-columns:44px 26px minmax(0,1fr) 44px 44px 44px;gap:6px;align-items:center;padding-block:6px;border-top:1px solid var(--line);background:var(--bg);position:relative}
+#rank li.up{z-index:2;background:var(--plate2);box-shadow:0 12px 26px #000}
+#rank b{font:800 28px/1 var(--disp);text-align:center;color:var(--sand)}
+#rank button{padding:0;font-size:20px}
+#rank input{font:600 20px/1.2 var(--disp);letter-spacing:.012em;padding-inline:9px}
+#rank .grip{background:none;box-shadow:none;touch-action:none;cursor:grab}
+#rank .grip::before{content:"";width:20px;height:17px;background:repeating-linear-gradient(180deg,var(--edge) 0 3px,transparent 3px 7px)}
+@media(max-width:560px){#rank li{grid-template-columns:32px 20px minmax(0,1fr) 44px 44px 44px;gap:4px}}
+#ties{display:grid;gap:8px;margin-top:8px}
+#ties button{justify-content:flex-start}
+footer{padding-block:18px 26px}
+footer b{display:block;font-weight:600;max-width:70ch}
+footer p{margin-top:8px}
+</style></head><body>
+
+
+<main id="main">
+<header id="top"><div class="w"><h1 class="solo">Jump stick planner</h1>
+<nav class="seg" id="nav" aria-label="Screens"><button data-v="stick">Sticks</button><button data-v="jump">Jumpers</button><button data-v="sort">Sorties</button><button data-v="rule">Rules</button></nav></div></header>
+<section data-view="stick" id="board" aria-label="Sticks">
+  <div id="tabs"><div class="w"><div class="seg" role="group" aria-label="Sorties"></div></div></div>
+  <div class="w"><div id="head"></div></div>
+  <div id="stick"><div class="craft"><svg class="hull" aria-hidden="true"></svg><span class="way"></span><div class="cab"></div></div></div>
+  <div class="w"><p id="real">The aircraft is a sketch. Door, ramp and standing positions are not real.</p><div class="row note" id="hint" hidden></div></div>
+  <div id="bench"><div class="w"><div class="bar"><h3 id="bh"></h3><button data-adds="1">Add a jumper</button></div><div id="chips"></div></div></div>
+  <div class="w" id="foot"><button id="c1">Copy this sortie</button><button id="cA">Copy all sorties</button></div>
+</section>
+
+<section class="sec w" data-view="jump">
+  <div class="head2"><h2 id="jh">Jumpers</h2><div class="bal"></div></div>
+  <div id="tools"><label for="find"><span class="sr">Find a jumper</span><input id="find" type="search" autocomplete="off" placeholder="Find a jumper"></label><button id="newj">Add jumper</button><button data-sheet="bulk">Set for all</button><button data-sheet="paste">Paste names</button></div>
+  <p class="lead" style="font-size:15px;margin-top:12px">The number is how many jumps each person makes.</p>
+  <div id="ros"></div>
+</section>
+
+<section class="sec w" data-view="sort">
+  <h2>Programme and sorties</h2>
+  <div id="air" role="group" aria-label="Aircraft"></div>
+  <div id="prog"></div>
+  <div class="head2" style="margin-top:28px"><h2>Sorties</h2><div class="bal"></div></div>
+  <div id="share"><label for="s-n">Number of sorties<span class="step"><button id="s-n-m" data-step="-1" aria-label="One sortie fewer">−</button><input id="s-n" type="number" inputmode="numeric" min="1" max="30" data-n><button id="s-n-p" data-step="1" aria-label="One sortie more">+</button></span></label>
+  <label for="total">Total jumps<input id="total" type="number" inputmode="numeric" min="0"></label><button id="deal">Share jumps out evenly</button></div>
+  <div id="so"></div>
+</section>
+
+<section class="sec w" data-view="rule"><div class="two">
+  <div><h2>Exit order rules</h2>
+  <p class="lead">Within a sortie the lowest exit height goes first. At one height, sticks follow this profile order, then larger groups, then lower opening heights. Change it to match your SOP.</p>
+  <ol id="rank"></ol>
+  <button id="newp">Add profile</button></div>
+  <div><h3 id="tl">If still equal</h3><div id="ties" role="group" aria-labelledby="tl"><button data-tie="list">Keep jumper list order</button><button data-tie="heavy">Heavier jumper first</button><button data-tie="light">Lighter jumper first</button></div>
+  <h2 style="margin-top:40px">Start again</h2><p class="lead">Clears jumpers, sorties and sticks. Undo brings them back.</p><button class="stop" id="clear" style="margin-top:14px">Hold to clear everything</button></div>
+</div></section>
+<footer class="w"><b>Planning aid only. The jumpmaster checks and approves every stick against the unit SOP. It does not work out release point, exit separation or drift.</b><p class="note">Entries are kept in this browser only. Copy the sticks to keep or share them.</p></footer>
+</main>
+
+<div id="con"><div class="w">
+  <ul id="warn" hidden></ul>
+  <button id="ws" aria-expanded="false" aria-controls="warn"></button>
+  <p id="msg" role="status" hidden></p>
+  <div id="keys"><button id="undo">Undo</button><button id="rev" aria-pressed="false" data-sfx="drop">Boarding order</button><button class="go" id="make">Make sticks</button></div>
+  <div id="act" hidden></div>
+  <div id="off" hidden></div>
+</div></div>
+<script>
+//ENGINE
+const Eng=(()=>{
+const num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,grp=j=>(j.group||'').trim().toUpperCase();
+function units(js){const out=[],m={};for(const j of js){const g=grp(j);if(g&&m[g])m[g].push(j);else{const u=[j];if(g)m[g]=u;out.push(u)}}return out}
+function sort(S,us){const rank=j=>{const i=S.profiles.findIndex(p=>p.id===j.prof);return i<0?99:i},pos=j=>S.jumpers.indexOf(j),mx=(u,f)=>Math.max(...u.map(f)),mn=(u,f)=>Math.min(...u.map(f));
+ return us.map(u=>[...u].sort((a,b)=>pos(a)-pos(b))).sort((a,b)=>mn(a,j=>num(j.exit)??1e9)-mn(b,j=>num(j.exit)??1e9)||mx(a,rank)-mx(b,rank)||b.length-a.length||mn(a,j=>num(j.open)??1e9)-mn(b,j=>num(j.open)??1e9)||(S.tie==='list'?0:(S.tie==='heavy'?-1:1)*(mx(a,j=>num(j.wt)??0)-mx(b,j=>num(j.wt)??0)))||pos(a[0])-pos(b[0]))}
+function plan(S){const rem=new Map(S.jumpers.map(j=>[j,Math.max(0,num(j.jumps)??0)])),last=new Map(),N=S.sorties.length;
+ return S.sorties.map((s,i)=>{const left=N-i;let seats=num(s.seats)??0;const us=units(S.jumpers.filter(j=>rem.get(j)>0));
+  const r=u=>Math.max(...u.map(j=>rem.get(j))),tired=u=>u.some(j=>last.get(j)===i-1)?1:0,must=u=>r(u)>=left?1:0;
+  const q=us.map((u,k)=>({u,k})).sort((a,b)=>must(b.u)-must(a.u)||tired(a.u)-tired(b.u)||r(b.u)-r(a.u)||a.k-b.k),pick=[];
+  for(const{u}of q)if(u.length<=seats){pick.push(u);seats-=u.length;u.forEach(j=>{rem.set(j,rem.get(j)-1);last.set(j,i)})}
+  return sort(S,pick).map(u=>u.map(j=>j.id))})}
+function checks(S,i){const by=Object.fromEntries(S.jumpers.map(j=>[j.id,j])),nm=j=>j.name||'Unnamed jumper',st=S.sticks[i]||[],us=st.map(u=>u.map(x=>by[x])),all=us.flat(),w=[],seats=num(S.sorties[i]?.seats)??0,ls=a=>a.map(nm).join(', ');
+ if(all.length>seats)w.push(`Sortie ${i+1} has ${all.length} jumpers for ${seats} seats.`);else if(all.length<seats)w.push(`Sortie ${i+1} has ${seats-all.length} empty seat${seats-all.length>1?'s':''}.`);
+ const dup=[...new Set(all.filter((j,k)=>all.indexOf(j)!==k))];if(dup.length)w.push(`Listed twice in this sortie: ${ls(dup)}.`);
+ const ne=all.filter(j=>num(j.exit)===null);if(ne.length)w.push(`No exit height entered: ${ls(ne)}.`);
+ const no=all.filter(j=>num(j.open)===null);if(no.length)w.push(no.length===all.length?'No opening heights entered for this sortie.':`No opening height entered: ${ls(no)}.`);
+ const bad=all.filter(j=>num(j.open)!==null&&num(j.exit)!==null&&num(j.open)>num(j.exit));if(bad.length)w.push(`Opening height is above exit height: ${ls(bad)}.`);
+ for(const u of us)if(new Set(u.map(j=>j.exit)).size>1||new Set(u.map(j=>j.prof)).size>1)w.push(`Group ${ls(u)} has mixed profiles or exit heights.`);
+ for(let k=1;k<us.length;k++){const a=us[k-1],b=us[k],ea=num(a[0].exit),eb=num(b[0].exit);
+  if(ea!==null&&eb!==null&&eb<ea)w.push(`${ls(b)} exits at ${eb.toLocaleString('en-IN')} ft after ${ls(a)} at ${ea.toLocaleString('en-IN')} ft, so the aircraft would have to descend.`);
+  const oa=Math.max(...a.map(j=>num(j.open)??-1)),ob=b.map(j=>num(j.open)).filter(x=>x!==null);
+  if(ea===eb&&oa>=0&&ob.length&&Math.min(...ob)<oa)w.push(`${ls(b)} opens lower than ${ls(a)}, who exits just before. Check separation.`)}
+ const gs=new Set(all.map(grp).filter(Boolean));for(const g of gs){const n=us.filter(u=>u.some(j=>grp(j)===g)).length;if(n>1)w.push(`Group ${g} is split across ${n} exits.`)}
+ const prev=new Set((S.sticks[i-1]||[]).flat()),b2=all.filter(j=>prev.has(j.id));if(b2.length)w.push(`Also in sortie ${i}, so allow repacking time or a spare parachute: ${ls(b2)}.`);
+ const off=S.jumpers.map(j=>[j,(num(j.jumps)??0)-S.sticks.flat(2).filter(x=>x===j.id).length]).filter(x=>x[1]);
+ const sh=off.filter(x=>x[1]>0),ov=off.filter(x=>x[1]<0);
+ if(sh.length)w.push(`Whole programme, jumps not placed: ${sh.map(([j,n])=>nm(j)+' ('+n+')').join(', ')}. Add seats or sorties, or lower their jumps.`);
+ if(ov.length)w.push(`Whole programme, more jumps than set: ${ov.map(([j,n])=>nm(j)+' (+'+-n+')').join(', ')}.`);
+ const c={};S.jumpers.forEach(j=>{const k=(j.name||'').trim().toLowerCase();if(k)c[k]=(c[k]||0)+1});const dn=S.jumpers.filter((j,k)=>c[(j.name||'').trim().toLowerCase()]>1);if(dn.length)w.push(`Same name used more than once: ${[...new Set(dn.map(nm))].join(', ')}.`);
+ return w}
+function share(S,total){const n=S.jumpers.length;if(!n)return 0;const t=Math.min(total,n*S.sorties.length);S.jumpers.forEach((j,k)=>j.jumps=Math.floor(t/n)+(k<t%n?1:0));return t}
+return{num,units,sort,plan,checks,share}})();
+//END
+
+// ---- the aircraft drawings. All of them run along u (tail tip at 0, nose at the end) and across v (0 is the center line)
+const Air=(()=>{
+  const r=n=>Math.round(n*10)/10,pt=(u,v)=>r(u)+' '+r(v);
+  const kind=n=>/\balh\b|dhruv|rudra/i.test(n)?'alh':/\bmi[\s-]*(17|8)/i.test(n)?'mi17':/\ban[\s-]*32/i.test(n)?'an32':/\bc[\s-]*295/i.test(n)?'c295':'cabin';
+  const way={alh:'Side doors',mi17:'Rear ramp',an32:'Rear ramp',c295:'Rear ramp',cabin:'Exit'};
+  // closed outline from one side only: [u,v] is a line, six numbers a curve. The other side is mirrored
+  function sym(at,...g){
+    let d='M'+pt(...at),back='';
+    for(const q of g){
+      if(q.length===2){d+='L'+pt(...q);back='L'+pt(at[0],-at[1])+back}
+      else{d+=`C${pt(q[0],q[1])} ${pt(q[2],q[3])} ${pt(q[4],q[5])}`;back=`C${pt(q[2],-q[3])} ${pt(q[0],-q[1])} ${pt(at[0],-at[1])}`+back}
+      at=q.slice(-2)}
+    return d+'L'+pt(at[0],-at[1])+back+'Z'}
+  const P=(c,d)=>`<path class="${c}" d="${d}"/>`,line=(c,a,b,x,y)=>P(c,`M${pt(a,b)}L${pt(x,y)}`);
+  const both=f=>f(1)+f(-1);
+  const poly=(c,s,a)=>P(c,'M'+a.map(([u,v])=>pt(u,v*s)).join('L')+'Z');
+  // W half width of the body, T tail length, L cabin length, N nose length, S half span, m thumbnail
+  function draw(k,{W,T,L,N,S,m}){
+    const B=T+L,E=B+N,heli=k==='alh'||k==='mi17';
+    let o='',skin='',tail='';
+    if(heli){
+      const hub=T+L*.56,n=k==='alh'?4:5,R=S;
+      let bl='';
+      for(let i=0;i<n;i++){const a=(i/n)*2*Math.PI+(k==='alh'?Math.PI/4:Math.PI/2),c=Math.cos(a),s=Math.sin(a),w=m?1.6:7;
+        bl+=P('wing',`M${pt(hub-s*w,c*w)}L${pt(hub+c*R-s*w,s*R+c*w)}L${pt(hub+c*R+s*w,s*R-c*w)}L${pt(hub+s*w,-c*w)}Z`)}
+      const disc=`<circle class="thin" cx="${r(hub)}" cy="0" r="${r(R)}" stroke-dasharray="${m?'3 4':'10 12'}"/>`;
+      if(k==='alh'){
+        const b=T*.6;
+        // slim boom, tailplane with end plates, rounded rear, pointed nose
+        tail=both(s=>poly('wing',s,[[T*.16,0],[T*.16,W*.62],[T*.36,W*.62],[T*.4,0]])+P('skin',`M${pt(T*.08,s*W*.62)}L${pt(T*.42,s*W*.6)}L${pt(T*.42,s*W*.7)}L${pt(T*.08,s*W*.7)}Z`))
+          +line('rib',0,W*.13,T*.24,W*.13);
+        skin=sym([T*.02,W*.05],[b,W*.12],[b+T*.12,W*.62,T*.92,W,T+4,W],[B,W],[B+N*.55,W*.98,E,W*.46,E,0]);
+        o+=bl+disc+tail+P('skin',skin);
+        o+=P('glass',sym([B+N*.2,W*.76],[B+N*.5,W*.72,B+N*.78,W*.38,B+N*.8,0]));
+      }else{
+        const b=T*.52;
+        // heavy boom, small tailplane, tail rotor to one side, side tanks, blunt glazed nose
+        tail=both(s=>poly('wing',s,[[T*.18,0],[T*.2,W*.5],[T*.34,W*.5],[T*.38,0]]))+line('rib',-T*.02,W*.24,T*.3,W*.24)+line('rib',T*.14,0,T*.14,W*.24);
+        skin=sym([0,W*.09],[b,W*.3],[b+T*.1,W*.7,T*.86,W,T,W],[B,W],[B+N*.72,W,E,W*.86,E,W*.3],[E,0]);
+        o+=bl+disc+tail+both(s=>P('skin',`M${pt(T+L*.24,s*W)}Q${pt(T+L*.24,s*W*1.17)} ${pt(T+L*.32,s*W*1.17)}L${pt(T+L*.7,s*W*1.17)}Q${pt(T+L*.78,s*W*1.17)} ${pt(T+L*.78,s*W)}Z`))+P('skin',skin);
+        o+=P('glass',sym([B+N*.38,W*.84],[B+N*.72,W*.84,B+N*.86,W*.7,B+N*.86,W*.3],[B+N*.86,0]))+line('rib',B+N*.38,0,B+N*.86,0);
+      }
+    }else if(k==='an32'||k==='c295'){
+      const an=k==='an32',uc=T+L*(an?.54:.58),c=m?W*(an?2.5:1.75):Math.max(an?120:86,Math.min(an?210:150,L*(an?.36:.24)));
+      const vn=m?W+S*(an?.17:.2):W+Math.max(30,Math.min(62,(S-W)*.5)),nw=m?W*(an?.62:.42):(an?25:17),nl=c*(an?.95:1.05),pr=m?W*(an?1.9:1.7):(an?48:42);
+      // straight wing with a tapered end, engines ahead of it
+      o+=both(s=>poly('wing',s,an?[[uc-c*.5,0],[uc-c*.5,S*.45],[uc-c*.14,S],[uc+c*.26,S],[uc+c*.5,S*.45],[uc+c*.5,0]]:[[uc-c*.5,0],[uc-c*.42,S*.5],[uc-c*.05,S],[uc+c*.32,S],[uc+c*.5,S*.5],[uc+c*.5,0]]));
+      o+=both(s=>{const f=uc+c*.5+nl*.62,b=uc-c*(an?.72:.5);
+        return P('skin',`M${pt(b,s*(vn-nw*.2))}L${pt(uc-c*.2,s*(vn-nw))}L${pt(f-nl*.2,s*(vn-nw))}L${pt(f,s*(vn-nw*.45))}L${pt(f,s*(vn+nw*.45))}L${pt(f-nl*.2,s*(vn+nw))}L${pt(uc-c*.2,s*(vn+nw))}L${pt(b,s*(vn+nw*.2))}Z`)+line('rib',f+(m?1:4),s*vn-pr,f+(m?1:4),s*vn+pr)});
+      const st=m?S*(an?.36:.4):Math.min(S,W*(an?1.02:1.1));
+      o+=both(s=>poly('wing',s,an?[[T*.1,0],[T*.1,st*.96],[T*.36,st],[T*.5,0]]:[[T*.04,0],[T*.12,st],[T*.3,st],[T*.54,0]]));
+      skin=an?sym([0,W*.12],[T*.34,W*.3],[T*.55,W*.78,T*.8,W,T,W],[B,W],[B+N*.5,W,E,W*.72,E,0])
+             :sym([0,W*.06],[T*.3,W*.18],[T*.6,W*.6,T*.75,W,T,W],[B,W],[B+N*.45,W*.95,B+N*.9,W*.42,E,0]);
+      o+=P('skin',skin)+line('rib',m?2:4,0,T*.42,0);
+      o+=an?P('glass',sym([B+N*.36,W*.74],[B+N*.62,W*.6],[B+N*.66,0]))+line('rib',B+N*.36,0,B+N*.66,0)
+           :P('glass',sym([B+N*.3,W*.62],[B+N*.52,W*.42],[B+N*.56,0]))+line('rib',B+N*.3,0,B+N*.56,0);
+    }else{
+      // no aircraft named, or one this page does not know: a plain cabin
+      o+=P('skin',sym([T*.42,W*.7],[T*.6,W*.9,T*.8,W,T,W],[B,W],[B+N*.6,W,B+N*.7,W*.7,B+N*.7,0]));
+    }
+    if(m)return o;
+    // cabin floor, tie-down marks along the walls, bulkhead
+    const w=W-11;
+    o+=P('deck',sym([T,w],[B,w]));
+    let t='';
+    for(let u=T+10;u<B-4;u+=14)t+=both(s=>`M${pt(u,s*w)}V${r(s*(w-6))}`);
+    o+=P('rib',t)+line('rib',B,-w,B,w);
+    const ar=(u,v,du,dv)=>P('arrow',du?`M${pt(u-du*6,v-8)}L${pt(u+du*2,v)}L${pt(u-du*6,v+8)}`:`M${pt(u-8,v-dv*6)}L${pt(u,v+dv*2)}L${pt(u+8,v-dv*6)}`);
+    if(k==='alh'){
+      const d=Math.min(76,L*.3);
+      // both cabin doors slid open beside the head of the stick
+      o+=both(s=>P('gap',`M${pt(T+3,s*(W-5))}H${r(T+d)}`)+P('ramp',`M${pt(T+d+4,s*(W+3))}h${r(d)}v${s*7}h${r(-d)}Z`)+ar(T+d*.36,s*(W+1),0,s)+ar(T+d*.68,s*(W+1),0,s));
+    }else{
+      const e=k==='cabin'?T*.5:k==='mi17'?T*.5:T*.46,a=k==='mi17'?.74:k==='cabin'?.72:.8,z=k==='mi17'?.66:k==='c295'?.56:.62;
+      o+=P('ramp',sym([e,w*z],[T,w*a]));
+      let q='';
+      for(let i=1;i<5;i++){const u=e+(T-e)*i/5,h=w*(z+(a-z)*i/5);q+=both(s=>`M${pt(u,s*h)}V${r(s*h*.74)}`)}
+      o+=P('rib',q)+line('deck',T,-w*a+2,T,w*a-2)+both(s=>ar(e+(T-e)*.5,s*w*.44,-1,0));
+    }
+    return o}
+  // small outline, nose up, in roughly true proportions
+  const M={alh:{W:9,T:50,L:34,N:28,S:57},mi17:{W:7.4,T:42,L:42,N:17,S:60},an32:{W:7.4,T:42,L:48,N:22,S:69},c295:{W:5.8,T:44,L:52,N:22,S:62},cabin:{W:16,T:26,L:60,N:24,S:50}};
+  const mini=k=>{const d=M[k],n=d.T+d.L+d.N;return`<svg class="mini" viewBox="-72 -72 144 144" aria-hidden="true"><g transform="translate(0 ${n/2}) rotate(-90)">${draw(k,{...d,m:1})}</g></svg>`};
+  return{kind,way,draw,mini}})();
+
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=Eng.num,KEY='jump-stick-planner',ft=v=>num(v)===null?'not set':num(v).toLocaleString('en-IN')+' ft';
+const sample=()=>{const S={prog:{title:'Training jump',date:'',dz:'',ac:'ALH',jm:'',exit:12000},tie:'list',nid:19,sel:0,rev:false,stale:false,
+ profiles:[['sl','Static line'],['hg','HALO, group'],['hs','HALO, solo'],['st','Student with instructor'],['td','Tandem'],['hh','HAHO']].map(([id,name])=>({id,name})),
+ sorties:[8,10,12].map(seats=>({seats,time:''})),
+ jumpers:Array.from({length:18},(_,i)=>({id:'j'+(i+1),name:'J'+(i+1),prof:'hs',exit:12000,open:'',group:'',jumps:i<12?2:1,wt:''}))};S.sticks=Eng.plan(S);return S};
+
+let S,hist=[],view='stick';
+let pick=null;      // {k} an exit in this sortie, or {b:id} someone who is off it
+let drag=null;      // see lift()
+let ed=null;        // jumper open in the sheet
+let wide=innerWidth>=860;
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const J=id=>S.jumpers.find(j=>j.id===id),P=id=>S.profiles.find(p=>p.id===id)?.name||'No profile';
+const nm=j=>j?.name||'Unnamed jumper';
+const names=u=>u.map(J).map(nm).join(', ');
+const seatsOf=k=>num(S.sorties[k]?.seats)??0;
+const onBoard=k=>(S.sticks[k]||[]).flat().length;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// an Undo key in an older message would take back the wrong thing, so a new change clears old messages
+const quiet=()=>$('toasts')?.replaceChildren();
+const say=(t,o)=>{quiet();return UI.toast(t,o)};
+const log=s=>{quiet();hist.push(s);if(hist.length>40)hist.shift()};
+const keep=()=>log(JSON.stringify(S));
+const undo=()=>{if(!hist.length)return;S=JSON.parse(hist.pop());pick=null;all();say('Undone.')};
+const UN={act:'Undo',fn:undo};
+// one change to the plan: remember the old one, change, redraw, say what happened
+const act=(f,t,o)=>{keep();f();all();if(t)say(t,o)};
+
+// redraws replace elements, so put the focus back on the same control
+function hold(fn){
+  const a=document.activeElement,d=a&&a!==document.body&&Object.entries(a.dataset)[0];
+  const q=a?.id?'#'+CSS.escape(a.id):d?`[data-${d[0].replace(/[A-Z]/g,c=>'-'+c.toLowerCase())}="${CSS.escape(d[1])}"]`:'';
+  fn();
+  if(q&&!a.isConnected)document.querySelector(q)?.focus({preventScroll:true});
+}
+
+// ---- marks and lamps for the checks. The engine writes the text, this only sorts what is wrong from what needs care
+const WRONG=/jumpers for \d+ seats|^Listed twice|is above exit height|would have to descend/;
+const mark=c=>c==='g'?'':`<svg class="mk ${c}" viewBox="0 0 18 18" aria-hidden="true"><path fill-rule="evenodd" d="${c==='r'?'M1 1h16v16H1zM4 7.2v3.6h10V7.2z':'M9 1l8.6 16H.4zM7.9 6.4v5.2h2.2V6.4zM7.9 13v2h2.2v-2z'}"/></svg>`;
+const grade=w=>!w.length?'g':w.some(x=>WRONG.test(x))?'r':'y';
+const pips=(n,s)=>{const t=Math.min(40,Math.max(n,s));return`<span class="pips" aria-hidden="true">${Array.from({length:t},(_,i)=>`<i class="${i>=s?'o':i<n?'f':''}"></i>`).join('')}</span>`};
+
+// ---- figures
+const fig=n=>`<svg class="fig" viewBox="0 0 48 48" aria-hidden="true"><g class="b"><rect class="pk" x="12" y="28" width="24" height="18" rx="4"/><rect class="sh" x="3" y="18" width="42" height="17" rx="8.5"/><circle class="hd" cx="24" cy="23" r="15"/><path class="gg" d="M14.5 14.5A13 13 0 0 1 33.5 14.5"/></g><text x="24" y="32">${n}</text></svg>`;
+
+const show=v=>{
+  if(v!==view)pick=null;
+  view=v;
+  $$('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);
+  $$('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  $('main').scrollTop=0;
+  if(S)board('none')};
+
+function board(how){tabs();head();stage(how);bench();panel();totals();save()}
+
+function tabs(){
+  const w=$('tabs').querySelector('.seg'),n=S.sorties.length;
+  S.sel=Math.max(0,Math.min(S.sel,n-1));
+  // keep the keys and change only what is in them, so the lit block can slide
+  $$('button',w).slice(n).forEach(b=>b.remove());
+  for(let k=w.querySelectorAll('button').length;k<n;k++){const b=document.createElement('button');b.dataset.tab=k;w.insertBefore(b,w.querySelector('.thumb'))}
+  $$('button',w).forEach((b,k)=>{
+    const c=grade(Eng.checks(S,k)),f=onBoard(k),s=seatsOf(k),h=`<span>Sortie ${k+1}</span><b>${f}/${s}</b>${pips(f,s)}`;
+    if(b._h!==h)b.innerHTML=b._h=h;
+    b.setAttribute('aria-current',k===S.sel);
+    b.setAttribute('aria-label',`Sortie ${k+1}, ${f} of ${s} seats filled${c==='r'?', something is wrong':''}`)})}
+
+function head(){
+  const i=S.sel,st=S.sticks[i]||[],n=st.flat().length,p=S.prog,t=S.sorties[i]?.time;
+  $('head').innerHTML=`<div><h2>${S.rev?'Boarding order':'Exit order'}, sortie ${i+1}</h2><p><b>${n} jumper${n===1?'':'s'}, ${st.length} exit${st.length===1?'':'s'}</b>${[p.title,p.date,p.dz&&'DZ '+p.dz,t&&'take-off '+t].filter(Boolean).map(x=>', '+(x.length<16?`<span style="white-space:nowrap">${esc(x)}</span>`:esc(x))).join('')}</p></div><button class="ac" data-goair="1" aria-label="Aircraft: ${esc(p.ac||'not named')}. Change it">${Air.mini(Air.kind(p.ac))}<span>${esc(p.ac||'Aircraft')}</span></button>`;
+  const h=$('hint');
+  h.hidden=S.jumpers[0]?.name!=='J1';
+  if(!h.hidden&&!h.firstChild)h.innerHTML='<p style="flex:1 1 230px">This is the sample programme, J1 to J18. Type the real names under Jumpers, or paste a list.</p><button data-sheet="paste">Paste names</button>'}
+
+// the stick as it would be if the dragged jumper were let go now
+function line(){
+  const L=(S.sticks[S.sel]||[]).map(u=>({u}));
+  if(!drag)return L;
+  if(drag.from===S.sel)L.splice(drag.k,1);
+  if(drag.at!=null)L.splice(Math.min(drag.at,L.length),0,{u:drag.u,slot:1});
+  return L}
+
+let geo={};
+function stage(how='flip',ms=340){
+  const box=$('stick'),W=box.clientWidth;
+  if(!W)return;
+  const craft=box.firstElementChild,cab=craft.querySelector('.cab'),L=line(),n=L.reduce((a,x)=>a+x.u.length,0),free=seatsOf(S.sel)-n;
+  if(pick?.k!=null&&!L[pick.k])pick=null;
+  const roomy=W>=640;let h=false;
+  // what most of them have in common is said once, in the first heading
+  const sub=u=>`${[...new Set(u.map(j=>P(j.prof)))].join(' / ')}, opens ${[...new Set(u.map(j=>ft(j.open)))].join(' / ')}`,cnt={};
+  L.forEach(x=>{x.j=x.u.map(J);x.s=sub(x.j).replace(/ ft/g,'\u00a0ft');cnt[x.s]=(cnt[x.s]||0)+1});
+  const com=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+  const idx=L.map((_,k)=>k);if(S.rev)idx.reverse();
+  const gs=[];let cur;
+  for(const k of idx){const e=L[k].j[0].exit;if(String(e)!==cur){cur=String(e);gs.push([e,[]])}gs.at(-1)[1].push(k)}
+  // how many stand side by side, and how wide each may be
+  let c=roomy?3:2,cell=130;
+  if(W>=1000){
+    // lying across the screen, from two abreast to four. When it is full, the tail and nose run off the sides
+    const need=(ks,c)=>{let t=0;for(const k of ks){const m=L[k].u.length;t=m>1?(Math.ceil(t/c)+Math.ceil(m/c))*c:t+1}return Math.ceil(t/c)};
+    for(const[a,T,N]of[[2,190,140],[2,116,72],[3,190,140],[3,116,72],[4,116,72]]){
+      const av=W-T-N-36-(free>0?146:0)-(gs.length-1)*44,w=gs.map(([,ks])=>need(ks,a)),sum=w.reduce((x,y)=>x+y,0);
+      if(w.reduce((x,y)=>x+Math.max(y*122,150),0)>av)continue;
+      h=true;c=a;cell=Math.min(168,Math.floor(av/(sum||1))-6);
+      geo={h,T,N,dT:190,dN:140,side:[92,78,62][a-2]};break}}
+  if(!h){const dT=roomy?160:124,dN=roomy?120:84,low=innerHeight<760?34:0,T=dT-low,N=dN-low/2;geo={h,T,N,dT,dN,side:roomy?W/2-310:20}}
+  // long single words get smaller letters, so that a name is not cut in the middle
+  const room=h?cell-12:((W-2*(geo.side+21)-6*(c-1))/c-66),fit=n=>{const w=Math.max(...n.split(/[\s/-]+/).map(x=>x.length));return w*8.1>room?` style="font-size:${Math.max(15,Math.floor(room/w/.405))}px"`:''};
+  const turn=S.rev,{T,N,side}=geo,[a,b]=turn?[N,T]:[T,N];
+  const face=h?(turn?90:-90):(turn?180:0),was=geo0.face;
+  const seen={};
+  const html=()=>gs.map(([e,ks],g)=>`<section class="pass"><p class="alt" data-key="alt-${esc(e)}-${g}">Exit at <b>${ft(e)}</b><span>${[S.rev?'Last out boards first':'',!g&&com&&cnt[com]>1?`${cnt[com]===L.length?'All':'Unless shown'}: ${esc(com)}`:''].filter(Boolean).join('. ')}</span></p><ol class="${pick?'tgt':''}">`+ks.map(k=>{
+      const x=L[k],id=x.u.join('+'),dup=seen[id]=(seen[id]||0)+1,key=id+(dup>1?'~'+dup:''),many=x.u.length>1,d=x.s===com&&cnt[com]>1?'':`<span class="d">${esc(x.s)}</span>`;
+      const in1=many?`<span class="tie">Group ${esc((x.j[0].group||'').trim().toUpperCase())}${h&&x.u.length<=c?'':', exit together'}${d?`<span class="d">${esc(x.s)}</span>`:''}</span><span class="mem" style="--m:${h?Math.ceil(x.u.length/c):c}">${x.j.map(j=>`<span>${fig(k+1)}<span class="who"${fit(nm(j))}>${esc(nm(j))}</span></span>`).join('')}</span>`:`${fig(k+1)}<span><span class="who"${fit(nm(x.j[0]))}>${esc(nm(x.j[0]))}</span>${d}</span>`;
+      return`<li class="${many?'unit':''}${x.slot?' slot':''}" data-key="${esc(key)}" style="--n:${Math.ceil(x.u.length/c)}"><button class="tok ${many?'grp':'solo1'}" data-tok="${esc(key)}" data-pick="${k}" aria-pressed="${pick?.k===k}" aria-label="Exit ${k+1}, ${esc(x.j.map(nm).join(', '))}">${in1}</button></li>`}).join('')+'</ol></section>').join('');
+  const none=L.length?'':'<p class="none">No one in this sortie yet. Add people under Jumpers, then press Make sticks.</p>';
+  const seat=free>0?`<button class="empty" data-adds="1" data-key="empty"><span class="seats" aria-hidden="true">${'<i></i>'.repeat(Math.min(free,14))}</span><span>${free} empty seat${free>1?'s':''}</span></button>`:'';
+  const put=()=>{
+    craft.className=`craft ${h?'h':'v'}${turn?' rev':''}`;
+    craft.style.padding=h?`${side}px ${b}px ${side}px ${a}px`:`${a}px ${side+21}px ${b}px`;
+    cab.style.setProperty('--c',c);cab.style.setProperty('--cell',cell+'px');cab.style.setProperty('--face',face+'deg');
+    cab.innerHTML=S.rev?seat+none+html():html()+none+seat;
+    hull()};
+  hold(()=>how==='flip'?UI.flip(cab,put,ms):put());
+  if(how==='flip'&&was!==undefined&&was!==face&&!UI.still){
+    const y=craft.querySelector('.way'),d=(h?craft.offsetWidth-2*parseFloat(y.style.left):craft.offsetHeight-2*parseFloat(y.style.top));
+    y.animate([{transform:`translate(-50%,-50%) translate${h?'X':'Y'}(${d}px)`},{transform:'translate(-50%,-50%)'}],{duration:ms,easing:'cubic-bezier(.16,1,.3,1)'})}
+  if(was!==undefined&&was!==face&&!UI.still&&how==='flip')$$('.fig .b',cab).forEach(g=>g.animate([{transform:`rotate(${was}deg)`},{transform:`rotate(${face}deg)`}],{duration:ms,easing:'cubic-bezier(.16,1,.3,1)'}));
+  geo0={face}}
+let geo0={};
+
+// draw the aircraft round whatever size the cabin came out
+function hull(){
+  const craft=$('stick').firstElementChild,w=craft.offsetWidth,ht=craft.offsetHeight,{h,T,N,dT,dN,side}=geo,main=h?w:ht,cross=h?ht:w;
+  if(!w||T==null)return;
+  const k=Air.kind(S.prog.ac),sig=[k,w,ht,h,T,side].join();
+  const g=craft.querySelector('.hull');
+  if(g._s!==sig){
+    g._s=sig;
+    const box=$('stick').clientWidth;
+    g.innerHTML=`<g transform="matrix(${h?`1 0 0 1 0 ${cross/2}`:`0 1 1 0 ${cross/2} 0`}) translate(${T-dT} 0)">${Air.draw(k,{W:cross/2-side,T:dT,N:dN,L:main-T-N,S:h?cross/2-3:Math.max(box/2+(box<640?60:-6),200)})}</g>`;
+  }
+  const y=craft.querySelector('.way'),at=T-dT*(k==='alh'?.19:k==='cabin'||k==='mi17'?.25:.27),pc=S.rev?main-at:at;
+  y.textContent=Air.way[k];
+  y.style.left=(h?pc:cross/2)+'px';y.style.top=(h?cross/2:pc)+'px'}
+
+function bench(){
+  const inn=new Set((S.sticks[S.sel]||[]).flat()),placed={};
+  S.sticks.flat(2).forEach(x=>placed[x]=(placed[x]||0)+1);
+  const left=j=>(num(j.jumps)??0)-(placed[j.id]||0),L=S.jumpers.filter(j=>!inn.has(j.id)).sort((a,b)=>Math.sign(left(b))-Math.sign(left(a)));
+  const note=j=>{const n=left(j);return n>0?`${n} jump${n>1?'s':''} to place`:n<0?`${-n} more than set`:'all jumps placed'};
+  bench.list=L.map(j=>[j,note(j)]);
+  $('bh').textContent=L.length?`${L.length} not on this sortie`:S.jumpers.length?'Everyone is on this sortie':'No jumpers yet';
+  hold(()=>UI.flip($('chips'),()=>$('chips').innerHTML=bench.list.map(([j,t])=>`<button class="chip" data-bench="${j.id}" data-key="b-${j.id}" aria-pressed="${pick?.b===j.id}">${fig('')}<span><span class="who">${esc(nm(j))}</span><span class="d">${t}</span></span></button>`).join('')))}
+
+let open=false;
+function panel(){
+  const on=view==='stick',w=on?Eng.checks(S,S.sel):[],c=grade(w),bad=w.filter(x=>WRONG.test(x)),st=S.sticks[S.sel]||[];
+  const was=$('ws').dataset.g;
+  $('ws').hidden=!on;
+  $('ws').dataset.g=c;
+  $('ws').setAttribute('aria-expanded',open);
+  $('ws').innerHTML=`<i class="lamp ${c}"></i><span>${w.length?`${w.length} thing${w.length>1?'s':''} to check in this sortie`:'Nothing to flag in this sortie'}${bad.length&&!open?`<small>${esc(bad[0])}${bad.length>1?` And ${bad.length-1} more like it.`:''}</small>`:''}</span>`;
+  if(was&&was!==c&&c==='r'&&on)UI.bump($('ws'),'nope');
+  // a check that names people in this stick can point at them
+  const here=[...new Set(st.flat())].map(J).filter(j=>j?.name).sort((a,b)=>b.name.length-a.name.length);
+  const who=t=>{let s=t;return here.filter(j=>{const i=(' '+s+' ').search(new RegExp('(?<![\\p{L}\\p{N}])'+j.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','u'));return i>=0}).map(j=>j.id)};
+  $('warn').hidden=!on||!open;
+  $('warn').innerHTML=w.length?[...bad,...w.filter(x=>!bad.includes(x))].map(x=>{const ids=who(x),m=mark(WRONG.test(x)?'r':'y');return ids.length?`<li><button data-show="${ids.join(' ')}">${m}<span>${esc(x)} <u>Show</u></span></button></li>`:`<li><div>${m}<span>${esc(x)}</span></div></li>`}).join(''):'<li><div><span>Nothing to flag in this sortie.</span></div></li>';
+  $('msg').hidden=!S.stale||!!drag;
+  if(S.stale)$('msg').innerHTML=mark('y')+'<span>Details have changed. Press Make sticks to refill the sorties. It replaces moves made by hand.</span>';
+  $('rev').hidden=!on;$('rev').setAttribute('aria-pressed',S.rev);
+  $('undo').disabled=!hist.length;
+  // the same place holds the keys, the moves for a picked jumper, or the drop pad while dragging
+  const A=$('act');
+  $('keys').hidden=on&&(!!pick||!!drag);
+  A.hidden=!on||!pick||!!drag;
+  $('off').hidden=!drag;
+  if(drag)$('off').textContent=drag.from==null?'Drop here to leave off this sortie':'Drop here to take off this sortie';
+  if(!A.hidden){
+    const i=S.sel,k=pick.k;
+    hold(()=>A.innerHTML=pick.b?`<p>${esc(nm(J(pick.b)))}: tap the place to stand in</p><button class="done" data-done="1" data-sfx="back">Done</button><button class="wide go" data-last="1">Add as the last exit</button>`
+     :`<p>${esc(names(st[k]))}: tap another jumper to take that place</p><button class="done" data-done="1" data-sfx="back">Done</button><button data-up="1" ${k?'':'disabled'}>Earlier</button><button data-dn="1" ${k<st.length-1?'':'disabled'}>Later</button><select id="mvto" aria-label="Move to another sortie" ${S.sorties.length>1?'':'disabled'}><option value="">Move to</option>${S.sorties.map((_,x)=>x===i?'':`<option value="${x}">Sortie ${x+1}</option>`).join('')}</select><button data-takeoff="1">Take off</button>`)}
+}
+
+// jumps wanted against seats, and the seat rows on the Sorties screen
+function totals(){
+  const seats=S.sorties.reduce((a,s)=>a+(num(s.seats)??0),0),want=S.jumpers.reduce((a,j)=>a+(num(j.jumps)??0),0),top=Math.max(seats,want,1)*1.08;
+  $$('.bal').forEach(e=>{
+    if(!e.firstChild)e.innerHTML='<p aria-hidden="true"><span><b class="num"></b>jumps</span><span><b class="num"></b>seats</span></p><div class="tape" aria-hidden="true"><i></i><u></u></div><p class="t sr"></p>';
+    const[a,b]=e.querySelectorAll('b');
+    UI.roll(a,want);UI.roll(b,seats);
+    e.querySelector('i').style.transform=`scaleX(${want/top})`;
+    e.querySelector('u').style.transform=`translateX(${seats/top*100}%)`;
+    e.querySelector('.t').textContent=`${S.jumpers.length} jumpers want ${want} jumps. ${S.sorties.length} sorties have ${seats} seats.`});
+  $$('#so .g').forEach((e,k)=>{const f=onBoard(k),s=seatsOf(k);e.innerHTML=pips(f,s)+`<span>${f} of ${s} seats filled</span>`});
+  if(document.activeElement!==$('total'))$('total').value=seats}
+
+const NUM='type="number" inputmode="numeric" min="0"';
+const F=(id,l,v,a='')=>`<label for="${id}">${l}<input id="${id}" value="${esc(v)}" ${a}></label>`;
+const STEP=(id,l,v,d,a,what=l)=>`<label for="${id}">${l}<span class="step"><button type="button" id="${id}-m" data-step="${-d}" aria-label="${what}, ${d} less">−</button><input id="${id}" value="${esc(v)}" placeholder="not set" ${NUM} ${a}><button type="button" id="${id}-p" data-step="${d}" aria-label="${what}, ${d} more">+</button></span></label>`;
+const PO=v=>S.profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===v?'selected':''}>${esc(p.name)}</option>`).join('');
+const JUMPS=(j,big)=>`<div class="st ${big?'big':''}" role="group" aria-label="Jumps for ${esc(nm(j))}"><button type="button" data-less="${j.id}" aria-label="One jump fewer">−</button><span>${num(j.jumps)??0}</span><button type="button" data-more="${j.id}" aria-label="One jump more">+</button></div>`;
+
+function setup(){hold(()=>{
+  const p=S.prog,k=Air.kind(p.ac);
+  $('air').innerHTML=[['alh','ALH'],['mi17','Mi-17'],['an32','AN-32'],['c295','C-295']].map(([a,n])=>`<button data-air="${n}" aria-pressed="${a===k}">${Air.mini(a)}${n}</button>`).join('');
+  $('prog').innerHTML=F('p-ac','Aircraft',p.ac,'data-p="ac"')+F('p-title','Programme',p.title,'data-p="title"')+F('p-date','Date',p.date,'type="date" data-p="date"')+F('p-dz','Drop zone',p.dz,'data-p="dz"')+F('p-jm','Jumpmaster',p.jm,'data-p="jm"')+STEP('p-exit','Exit height, ft AGL',p.exit,500,'data-p="exit"','Exit height');
+  $('s-n').value=S.sorties.length;
+  $('so').innerHTML=S.sorties.map((s,i)=>`<div class="s"><b class="num" aria-label="Sortie ${i+1}">${i+1}</b>${STEP('s-'+i,'Seats',s.seats,1,`data-s="seats" data-i="${i}"`,`Seats in sortie ${i+1}`)}${F('t-'+i,'Take-off',s.time,`type="time" data-s="time" data-i="${i}"`)}<div class="g"></div></div>`).join('');
+  $('rank').innerHTML=S.profiles.map((x,i)=>`<li data-pid="${esc(x.id)}" data-key="r-${esc(x.id)}"><button class="grip" data-grip="${esc(x.id)}" data-sfx="" aria-label="Drag ${esc(x.name)} to a new place" tabindex="-1"></button><b>${i+1}</b><input id="r-${esc(x.id)}" data-r="${i}" value="${esc(x.name)}" aria-label="Profile ${i+1} name"><button id="ru-${esc(x.id)}" data-ru="${i}" ${i?'':'disabled'} aria-label="Move profile earlier">↑</button><button id="rd-${esc(x.id)}" data-rd="${i}" ${i<S.profiles.length-1?'':'disabled'} aria-label="Move profile later">↓</button><button data-rx="${i}" ${S.profiles.length>1?'':'disabled'} aria-label="Remove profile">✕</button></li>`).join('');
+  $$('[data-tie]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tie===S.tie));
+  totals()})}
+
+const brief=j=>[P(j.prof),num(j.exit)===null?'no exit height':'exit '+ft(j.exit),num(j.open)===null?'opens not set':'opens '+ft(j.open),(j.group||'').trim()&&'group '+j.group.trim().toUpperCase(),num(j.wt)!==null&&num(j.wt)+' kg'].filter(Boolean).map(x=>esc(x).replace(/(exit|opens|group) (?=\S)/g,'$1\u00a0').replace(/ (ft|kg)/g,'\u00a0$1')).join(', ');
+const found=()=>{const q=$('find').value.trim().toLowerCase();return S.jumpers.filter(j=>!q||(j.name||'').toLowerCase().includes(q))};
+function roster(){hold(()=>{
+  const L=found(),I=(j,k,l,a)=>`<input id="${k}-${j.id}" data-j="${j.id}" data-k="${k}" value="${esc(j[k])}" aria-label="${l}" ${a}>`;
+  $('jh').textContent=`Jumpers (${S.jumpers.length})`;
+  const nmI=j=>`<input class="nm" id="name-${j.id}" data-j="${j.id}" data-k="name" value="${esc(j.name)}" placeholder="Name" aria-label="Name" autocomplete="off" enterkeyhint="next">`;
+  $('ros').innerHTML=(L.length?wide?'<div class="jh" aria-hidden="true"><span></span><span>Name</span><span>Jump profile</span><span>Exit ft</span><span>Opens ft</span><span>Group</span><span>Weight kg</span><span>Jumps</span><span></span></div>'+L.map(j=>`<div class="jw"><b>${S.jumpers.indexOf(j)+1}</b>${nmI(j)}<select id="prof-${j.id}" data-j="${j.id}" data-k="prof" aria-label="Jump profile">${PO(j.prof)}</select>${I(j,'exit','Exit ft',NUM)}${I(j,'open','Opens ft',NUM)}${I(j,'group','Group','maxlength="6"')}${I(j,'wt','Weight kg',NUM)}${JUMPS(j)}<button class="rm" data-del="${j.id}" aria-label="Remove ${esc(nm(j))}">✕</button></div>`).join('')
+    :L.map(j=>`<div class="j">${nmI(j)}<div class="sm" data-edit="${j.id}">${brief(j)}</div>${JUMPS(j)}<button class="more" data-edit2="${j.id}" aria-label="Heights, group and weight for ${esc(nm(j))}"></button></div>`).join('')
+    :S.jumpers.length?'<p class="note">No jumper matches.</p>':'<p class="note">No jumpers yet. Press Add jumper, or paste a list of names.</p>')})}
+
+function all(){board();setup();roster();if(ed)editor()}
+
+// ---- sheets. Messages move into the open sheet, because a sheet covers everything else
+// the close event comes a little late, so the tidying up is also done by hand before anything else opens or speaks
+let dlg=null,bye=()=>{};
+const closeSheet=()=>{const d=dlg;bye();d?.close();d?.remove()};
+function sheet(title,html,onclose){
+  closeSheet();
+  const box=document.createElement('div');box.innerHTML=html;
+  let me=null;
+  bye=()=>{if(!me||dlg!==me)return;const t=$('toasts');if(t)document.body.append(t);dlg=null;onclose?.()};
+  me=dlg=UI.sheet(title,box,bye);
+  me.querySelector('.icon').onclick=closeSheet;
+  let t=$('toasts');
+  if(!t){t=document.createElement('div');t.id='toasts';t.setAttribute('role','status');t.setAttribute('aria-live','polite')}
+  dlg.querySelector('header').append(t);
+  dlg._b=box;return box}
+
+// one jumper, with keys to go straight to the next one
+function editor(id){
+  if(id){ed=id;const from=id;sheet('Jumper','',()=>{ed=null;roster();document.querySelector(`[data-edit2="${from}"]`)?.focus({preventScroll:true})})}
+  const j=J(ed);
+  if(!j)return closeSheet();
+  const L=found().includes(j)?found():S.jumpers,i=L.indexOf(j),gs=[...new Set(S.jumpers.map(x=>(x.group||'').trim().toUpperCase()).filter(Boolean))].sort(),g=(j.group||'').trim().toUpperCase();
+  dlg.querySelector('h2').textContent=`Jumper ${i+1} of ${L.length}`;
+  hold(()=>dlg._b.innerHTML=`<div class="edit"><label class="all" for="e-name">Name<input class="nm" id="e-name" data-j="${j.id}" data-k="name" value="${esc(j.name)}" placeholder="Name" autocomplete="off"></label>
+   <label class="all" for="e-prof">Jump profile<select id="e-prof" data-j="${j.id}" data-k="prof">${PO(j.prof)}</select></label>
+   ${STEP('e-exit','Exit ft',j.exit,500,`data-j="${j.id}" data-k="exit"`)}${STEP('e-open','Opens ft',j.open,500,`data-j="${j.id}" data-k="open"`)}
+   ${STEP('e-wt','Weight kg',j.wt,1,`data-j="${j.id}" data-k="wt"`)}<label>Jumps${JUMPS(j,1)}</label>
+   <label class="all" for="e-group">Group <small>Jumpers with the same letter exit together.</small><input id="e-group" data-j="${j.id}" data-k="group" value="${esc(j.group)}" maxlength="6" autocomplete="off"></label>
+   ${gs.length?`<div class="pick all" role="group" aria-label="Groups in use"><button type="button" data-grp="" aria-pressed="${!g}">No group</button>${gs.map(x=>`<button type="button" data-grp="${esc(x)}" aria-pressed="${x===g}">${esc(x)}</button>`).join('')}</div>`:''}
+   <button type="button" class="stop all" id="e-del">Hold to remove ${esc(nm(j))}</button>
+   <div class="foot2 all"><button type="button" id="e-prev" data-next="-1" ${i>0?'':'disabled'}>Previous</button><button type="button" class="go" id="e-next" data-next="1" ${i<L.length-1?'':'disabled'}>Next jumper</button></div></div>`);
+  UI.hold($('e-del'),()=>remove(j.id))}
+
+function remove(id){
+  const n=nm(J(id));
+  act(()=>{S.jumpers=S.jumpers.filter(j=>j.id!==id);S.sticks=S.sticks.map(s=>s.map(u=>u.filter(x=>x!==id)).filter(u=>u.length));S.stale=true;pick=null});
+  say(n+' removed.',UN)}
+
+const SHEET={
+  bulk(){
+    const o=S.jumpers.find(j=>num(j.open)!==null)?.open??'';
+    sheet('Set for all jumpers',`<div class="edit"><button class="all" id="ap" ${num(S.prog.exit)===null?'disabled':''}>Use programme exit height for all${num(S.prog.exit)===null?'':' ('+ft(S.prog.exit).replace(' ','\u00a0')+')'}</button>
+     ${STEP('b-exit','Exit ft, for all',S.prog.exit,500,'')}<button data-all="exit" style="align-self:end">Set exit</button>
+     ${STEP('b-open','Opens ft, for all',o,500,'')}<button data-all="open" style="align-self:end">Set opening</button>
+     <label for="b-prof">Profile, for all<select id="b-prof"><option value="">Choose</option>${PO()}</select></label><button data-all="prof" style="align-self:end">Set profile</button></div>`)},
+  paste(){
+    sheet('Paste a list of names','<form id="pf" style="display:grid;gap:12px"><label for="paste">One name per line<textarea id="paste" rows="8"></textarea></label><button class="go" name="m" value="fill">Name the listed jumpers</button><button name="m" value="add">Add as new jumpers</button><p class="note">"Name the listed jumpers" fills the list from the top and keeps heights and jumps as set.</p></form>');
+    $('paste').focus()},
+  add(){
+    const b=sheet(`Add to sortie ${S.sel+1}`,'<label for="af">Find a jumper<input id="af" type="search" autocomplete="off"></label><div class="list"></div>');
+    const put=()=>{const q=$('af').value.trim().toLowerCase(),L=bench.list.filter(([j])=>nm(j).toLowerCase().includes(q));
+      b.querySelector('.list').innerHTML=L.map(([j,t])=>`<button data-addid="${j.id}"><span>${esc(nm(j))}</span><small>${t}</small></button>`).join('')||`<p class="note">${S.jumpers.length?'No one else to add.':'Add people under Jumpers first.'}</p>`};
+    put();$('af').addEventListener('input',put)}
+};
+
+const addJ=name=>{S.jumpers.push({id:'j'+S.nid++,name,prof:S.jumpers.at(-1)?.prof||S.profiles[0].id,exit:S.prog.exit,open:S.jumpers.at(-1)?.open??'',group:'',jumps:1,wt:''})};
+const text=is=>{const p=S.prog;return[[p.title||'Jump programme',p.date,p.dz&&'DZ '+p.dz,p.ac].filter(Boolean).join(', '),p.jm&&'Jumpmaster: '+p.jm,...is.flatMap(i=>{const st=S.sticks[i]||[],s=S.sorties[i];return['',`SORTIE ${i+1}: ${st.flat().length} jumpers`+(s.time?', take-off '+s.time:''),...st.map((u,k)=>{const a=u.map(J);return`${k+1}. ${a.map(j=>j.name||'Unnamed jumper').join(' + ')} | ${[...new Set(a.map(j=>P(j.prof)))].join(' / ')} | exit ${ft(a[0].exit)} | opens ${[...new Set(a.map(j=>ft(j.open)))].join(' / ')}`})]}),'','Exit order, first out at the top. Jumpmaster to check and approve.'].filter(x=>x!==false&&x!==undefined&&x!==null).join('\n')};
+const copy=async is=>{const t=text(is);
+  try{await navigator.clipboard.writeText(t);say('Copied. Paste it into a message or document.');UI.sfx('latch')}
+  catch(e){
+    sheet('Copy by hand','<p class="note">Copying was blocked. The text is selected so you can copy it by hand.</p><textarea id="cp" rows="14" readonly style="margin-top:12px" aria-label="Sticks as text"></textarea>');
+    $('cp').value=t;$('cp').focus();$('cp').select()}};
+
+// ---- Make sticks: tokens come in at the ramp or door, deepest first. Any touch or key ends it
+let fx=null;
+function boardAll(){
+  if(UI.still||document.hidden)return;
+  const craft=$('stick').firstElementChild,L=$$('.cab li',craft);
+  if(!L.length)return;
+  const r=craft.getBoundingClientRect(),{h,T,dT}=geo,t=T-dT*.2,rev=S.rev;
+  const gx=h?(rev?r.right-t:r.left+t):r.left+r.width/2,gy=h?r.top+r.height/2:(rev?r.bottom-t:r.top+t);
+  const order=rev?L:[...L].reverse(),gap=Math.min(70,900/order.length);
+  fx={a:[],t:[]};
+  order.forEach((li,i)=>{
+    const q=li.getBoundingClientRect(),dx=gx-q.x-q.width/2,dy=gy-q.y-q.height/2;
+    li.getAnimations().forEach(a=>a.cancel());
+    fx.a.push(li.animate([{transform:`translate(${dx}px,${dy}px) scale(.55)`,opacity:0},{opacity:1,offset:.25},{transform:'none',opacity:1}],{duration:380,delay:i*gap,easing:'cubic-bezier(.2,.8,.25,1)',fill:'backwards'}));
+    fx.t.push(setTimeout(()=>UI.sfx(i===order.length-1?'latch':'detent'),i*gap+260))});
+  fx.t.push(setTimeout(()=>fx=null,order.length*gap+400))}
+function skip(){if(!fx)return;fx.a.forEach(a=>a.finish());fx.t.forEach(clearTimeout);fx=null}
+
+// point at jumpers in the aircraft
+function point(ids){
+  const L=$$('#stick .tok').filter(b=>b.dataset.tok.split('~')[0].split('+').some(x=>ids.includes(x)));
+  L[0]?.scrollIntoView({block:'center',behavior:UI.still?'auto':'smooth'});
+  L.forEach(b=>b.animate([{outline:'4px solid var(--wait)',outlineOffset:'2px'},{outline:'4px solid var(--wait)',outlineOffset:'2px',offset:.8},{outline:'4px solid transparent',outlineOffset:'2px'}],{duration:2400}))}
+
+// ---- moves, used by tap, keyboard and drag alike
+const moveIn=(a,k)=>act(()=>{const L=S.sticks[S.sel],[u]=L.splice(a,1);L.splice(k,0,u);pick=null},`Moved to exit ${k+1}.`,{ms:1800});
+const moveTo=(k,x)=>act(()=>{pick=null;const[u]=S.sticks[S.sel].splice(k,1);(S.sticks[x]??=[]).push(u)},`Moved to the end of sortie ${x+1}.`,UN);
+const takeOff=k=>act(()=>{pick=null;S.sticks[S.sel].splice(k,1)},'Taken off this sortie.',UN);
+const addAt=(id,k)=>act(()=>{pick=null;const L=S.sticks[S.sel]??=[];L.splice(k??L.length,0,[id])},k==null||k>=(S.sticks[S.sel]||[]).length?'Added as the last exit.':`Added as exit ${k+1}.`,{ms:1800});
+
+// ---- drag. A mouse drags at once. A finger drags after a short hold, or at once across the scroll direction
+let press=null,shut=0,loop=0;
+function lift(p){
+  clearTimeout(p.t);press=null;
+  if(!p.b.isConnected)return;
+  const r=p.b.getBoundingClientRect(),k=p.b.dataset.pick;
+  drag={id:p.id,from:k!=null?S.sel:null,k:k!=null?+k:null,u:k!=null?S.sticks[S.sel][+k]:[p.b.dataset.bench],at:k!=null?+k:null,sel0:S.sel,x:p.x,y:p.y,ox:p.x0-r.x,oy:p.y0-r.y,w:r.width,seen:0,tab:null};
+  pick=null;
+  const g=document.createElement('div'),c=p.b.cloneNode(true);
+  g.id='lift';g.className=geo.h&&k!=null?'h':'v';c.removeAttribute('data-tok');c.style.width=r.width+'px';c.style.height=r.height+'px';
+  g.style.setProperty('--face',k!=null?geo0.face+'deg':'0deg');g.append(c);document.body.append(g);drag.g=g;
+  // the touch keeps reporting to the element it began on, even after a redraw
+  p.b.addEventListener('touchmove',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+  try{$('main').setPointerCapture(p.id)}catch(e){}
+  document.body.classList.add('dragging');
+  UI.sfx('unlatch');
+  drag.r=$('stick').firstElementChild.getBoundingClientRect();
+  stage('none');panel();carry();loop=requestAnimationFrame(tick)}
+const carry=()=>drag.g.style.transform=`translate(${drag.x-drag.ox}px,${drag.y-drag.oy}px)`;
+
+// what is under the pointer: a sortie tab, the pad below, or a place in the stick
+function aim(now){
+  const d=drag,el=document.elementFromPoint(d.x,d.y),tab=el?.closest?.('[data-tab]'),off=el?.closest?.('#con,#bench');
+  const t=tab&&+tab.dataset.tab!==S.sel?+tab.dataset.tab:null;
+  if(t!==d.tab){
+    d.tab=t;d.t0=now;
+    $$('[data-tab]').forEach(b=>b.classList.toggle('over',+b.dataset.tab===t));
+    if(t!=null)UI.sfx('move')}
+  // waiting on a tab opens that sortie, so the jumper can be put in an exact place
+  if(t!=null&&now-d.t0>650){S.sel=t;d.tab=null;d.at=d.from===t?d.k:null;$$('[data-tab]').forEach(b=>b.classList.remove('over'));tabs();head();stage('flip',200);d.seen=now;UI.sfx('latch');return}
+  if(!!off!==!!d.off){d.off=!!off;$('off').classList.toggle('over',d.off);if(d.off)UI.sfx('move')}
+  if(t!=null||off||tab||now-d.seen<230)return;
+  const c=$('stick').firstElementChild.getBoundingClientRect();
+  if(d.y<c.top-30||d.y>c.bottom+30)return;
+  let best=null,bd=1e9;
+  for(const e of $$('#stick .cab li, #stick .empty')){
+    const r=e.getBoundingClientRect(),dx=Math.max(r.left-d.x,0,d.x-r.right),dy=Math.max(r.top-d.y,0,d.y-r.bottom),q=dx*dx+dy*dy;
+    if(q<bd){bd=q;best=e}}
+  const n=line().length-(d.at!=null?1:0);
+  let at=!best||best.matches('.empty')?n:best.matches('.slot')?d.at:+best.firstElementChild.dataset.pick;
+  // tokens differ in size, so after a change the hand must travel a little before the next one. Without this they would swap back and forth
+  const sy=d.y+$('main').scrollTop,far=d.last?Math.hypot(d.x-d.last.x,sy-d.last.y):99,key=best?.dataset.key;
+  if(at!==d.at&&far>(key===d.last?.key?34:14)){d.last={x:d.x,y:sy,key};d.at=at;d.seen=now;stage('flip',210);UI.sfx('detent')}}
+
+function tick(now){
+  if(!drag)return;
+  // near the top or bottom edge the page scrolls by itself
+  const m=$('main'),r=m.getBoundingClientRect(),top=$('tabs').getBoundingClientRect().bottom,y=drag.y,z=64;
+  const v=y>top&&y<top+z?-(1-(y-top)/z):y<r.bottom&&y>r.bottom-z?1-(r.bottom-y)/z:0;
+  if(v)m.scrollTop+=v*13;
+  aim(now);
+  if(drag)loop=requestAnimationFrame(tick)}
+
+function drop(cancel){
+  if(!drag)return;
+  if(!cancel)aim(performance.now());
+  const d=drag,g=d.g;
+  cancelAnimationFrame(loop);
+  drag=null;shut=performance.now();
+  document.body.classList.remove('dragging');$('off').classList.remove('over');$$('.over').forEach(b=>b.classList.remove('over'));
+  let to=null;
+  const key=d.u.join('+'),token=()=>$('stick').querySelector(`[data-tok="${CSS.escape(key)}"]`);
+  if(cancel){S.sel=d.sel0;board()}
+  else if(d.tab!=null){
+    const t=d.tab;
+    S.sel=d.sel0;
+    act(()=>{if(d.from!=null)S.sticks[d.from].splice(d.k,1);(S.sticks[t]??=[]).push(d.u)},`Moved to the end of sortie ${t+1}.`,UN);
+    to=$('tabs').querySelector(`[data-tab="${t}"]`);UI.sfx('latch')}
+  else if(d.off){
+    if(d.from==null){S.sel=d.sel0;board()}
+    else{S.sel=d.sel0;act(()=>S.sticks[d.from].splice(d.k,1),'Taken off this sortie.',UN);UI.sfx('back')}
+    to=document.querySelector(`[data-bench="${CSS.escape(d.u[0])}"]`)}
+  else if(d.at==null||(d.from===S.sel&&d.at===d.k)){board('none');to=token();UI.sfx('move')}
+  else{
+    const s=S.sel;
+    S.sel=d.sel0;keep();S.sel=s;
+    if(d.from!=null)S.sticks[d.from].splice(d.k,1);
+    (S.sticks[s]??=[]).splice(d.at,0,d.u);
+    board('none');setup();roster();to=token();UI.sfx('latch');
+    if(d.from!==s)say(`Now exit ${d.at+1} in sortie ${s+1}.`,UN)}
+  // the token goes from the hand to its place
+  const q=to?.getBoundingClientRect();
+  if(!q||UI.still||cancel)return g.remove();
+  const tok=to.matches('.tok');
+  if(tok)to.style.visibility='hidden';
+  g.animate([{transform:g.style.transform},{transform:`translate(${tok?q.x:q.x+q.width/2-d.w/2}px,${tok?q.y:q.y}px)${tok?'':' scale(.4)'}`,opacity:tok?1:0}],{duration:190,easing:'cubic-bezier(.16,1,.3,1)'}).finished.catch(()=>{}).then(()=>{g.remove();to.style.visibility='';if(!tok)UI.bump(to)})}
+
+function dragStart(){
+  const go=e=>{
+    skip();
+    if(e.button||drag||press)return;
+    const b=e.target.closest('[data-pick],[data-bench]');
+    if(!b)return;
+    const p=press={id:e.pointerId,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,b,mouse:e.pointerType==='mouse'};
+    if(!p.mouse)p.t=setTimeout(()=>press===p&&lift(p),230)};
+  addEventListener('pointerdown',go,true);
+  addEventListener('pointermove',e=>{
+    if(drag){if(e.pointerId===drag.id){drag.x=e.clientX;drag.y=e.clientY;carry()}return}
+    const p=press;
+    if(!p||e.pointerId!==p.id)return;
+    p.x=e.clientX;p.y=e.clientY;
+    const dx=Math.abs(p.x-p.x0),dy=Math.abs(p.y-p.y0),[along,over]=p.b.dataset.bench?[dx,dy]:[dy,dx];
+    if(p.mouse){if(dx+dy>7)lift(p)}
+    else if(over>12&&over>along*1.6)lift(p);
+    else if(along>9){clearTimeout(p.t);press=null}});
+  const end=c=>e=>{if(press&&e.pointerId===press.id){clearTimeout(press.t);press=null}if(drag&&e.pointerId===drag.id)drop(c)};
+  addEventListener('pointerup',end(false));
+  addEventListener('pointercancel',end(true));
+  // a listener that may stop scrolling has to exist before the touch begins
+  for(const i of['stick','bench'])$(i).addEventListener('touchmove',e=>{if(drag&&e.cancelable)e.preventDefault()},{passive:false});
+  addEventListener('contextmenu',e=>{if(drag||e.target.closest?.('.tok,.chip'))e.preventDefault()});
+  // the click that follows a drag is not a tap
+  addEventListener('click',e=>{if(performance.now()-shut<120){e.stopPropagation();e.preventDefault()}},true);
+  addEventListener('keydown',e=>{
+    skip();
+    if(e.key!=='Escape')return;
+    if(drag){e.preventDefault();drop(true)}
+    else if(pick&&!dlg){e.preventDefault();pick=null;board();UI.sfx('back')}},true)}
+
+// ---- profile order by dragging the grip. The dragged row stays put in the page, the others step round it
+function rankDrag(){
+  let d=null;
+  $('rank').addEventListener('pointerdown',e=>{
+    const g=e.target.closest('.grip');
+    if(!g||e.button)return;
+    e.preventDefault();
+    const li=g.closest('li');
+    g.setPointerCapture(e.pointerId);
+    d={li,y:e.clientY,o:li.offsetTop,g};li.classList.add('up');UI.sfx('unlatch')});
+  $('rank').addEventListener('pointermove',e=>{
+    if(!d)return;
+    const y=e.clientY-d.y+d.o,h=d.li.offsetHeight,pre=d.li.previousElementSibling,nx=d.li.nextElementSibling;
+    const glide=(el,by)=>{if(!UI.still)el.animate([{transform:`translateY(${by}px)`},{}],{duration:200,easing:'cubic-bezier(.16,1,.3,1)'});UI.sfx('detent')};
+    if(pre&&y<pre.offsetTop+h/2){d.li.after(pre);glide(pre,-h)}
+    else if(nx&&y>nx.offsetTop-h/2){d.li.before(nx);glide(nx,h)}
+    d.li.style.transform=`translateY(${y-d.li.offsetTop}px)`});
+  const end=()=>{
+    if(!d)return;
+    const ids=$$('#rank li').map(l=>l.dataset.pid);
+    d.li.classList.remove('up');d.li.style.transform='';d=null;
+    if(ids.some((x,i)=>S.profiles[i].id!==x))act(()=>{S.profiles=ids.map(x=>S.profiles.find(p=>p.id===x));S.stale=true});
+    UI.sfx('latch')};
+  $('rank').addEventListener('pointerup',end);
+  $('rank').addEventListener('pointercancel',end)}
+
+// ---- plus and minus keys beside a number. Holding one repeats
+function steps(){
+  let t=0,ran=0;
+  const one=b=>{
+    const i=b.closest('.step').querySelector('input'),d=+b.dataset.step,lo=num(i.min)??0,hi=num(i.max)??1e6;
+    let v=num(i.value);
+    // an empty height starts from what someone else already has
+    if(v===null){const o=num(S.jumpers.find(j=>num(j[i.dataset.k])!==null)?.[i.dataset.k]);v=o===null?0:d>0?o-d:o}
+    const n=Math.max(lo,Math.min(hi,v+d));
+    if(i.value!==''&&n===num(i.value))return UI.sfx('deny');
+    i.value=n;i._b=null;
+    i.dispatchEvent(new Event('n'in i.dataset?'change':'input',{bubbles:true}))};
+  const saved=b=>{const i=b.closest('.step').querySelector('input');if(!('n'in i.dataset)&&(i.dataset.k||i.dataset.p||i.dataset.s))keep()};
+  document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-step]');if(!b||e.button)return;ran=0;t=setTimeout(function f(){if(!b.isConnected)return;if(!ran){saved(b);ran=1}one(b);UI.sfx('detent');t=setTimeout(f,90)},420)});
+  for(const n of['pointerup','pointercancel'])addEventListener(n,()=>clearTimeout(t));
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(!b)return;e.preventDefault();if(ran){ran=0;return}saved(b);one(b);$('undo').disabled=!hist.length})}
+
+function start(d){
+  let L=null;try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=d?.jumpers?d:L?.jumpers?L:sample();
+  board('none');setup();roster();
+  window.claude?.hot?.snapshot?.(()=>S);
+  show('stick');
+  dragStart();rankDrag();steps();
+  UI.hold($('clear'),()=>{act(()=>{pick=null;S.prog={title:'',date:'',dz:'',ac:'',jm:'',exit:''};S.jumpers=[];S.sorties=[{seats:8,time:''}];S.sticks=[[]];S.stale=false},'Cleared. Undo brings it back.',UN)});
+  let rw=innerWidth,rl=innerHeight<760;
+  new ResizeObserver(()=>{const w=innerWidth,l=innerHeight<760;if(w===rw&&l===rl)return;rw=w;rl=l;if(view==='stick'&&!drag)stage('none');if(wide!==(w>=860)){wide=w>=860;roster()}}).observe($('main'));
+  new ResizeObserver(()=>hull()).observe($('stick').firstElementChild);
+  new ResizeObserver(()=>document.body.style.setProperty('--top',$('top').offsetHeight+'px')).observe($('top'));
+  new ResizeObserver(()=>document.body.style.setProperty('--con',$('con').offsetHeight+'px')).observe($('con'));
+
+  document.addEventListener('focusin',e=>{if(e.target.matches('input,select')&&e.target.closest('#prog,#so,#ros,#rank,.edit'))e.target._b=JSON.stringify(S)});
+  document.addEventListener('input',e=>{
+    const t=e.target,d=t.dataset;let hit=true,stale=false;
+    if(t.id==='find')return roster();
+    if(!(d.p||d.s||d.k||d.r))return;
+    if(t._b){log(t._b);t._b=null}
+    if(d.p)S.prog[d.p]=t.value;
+    else if(d.s){S.sorties[d.i][d.s]=t.value;stale=d.s==='seats'}
+    else if(d.k){J(d.j)[d.k]=t.value;stale=d.k!=='name'}
+    else S.profiles[d.r].name=t.value;
+    if(stale)S.stale=true;
+    board('none');
+    if(d.p==='ac')$$('[data-air]').forEach(b=>b.setAttribute('aria-pressed',Air.kind(b.dataset.air)===Air.kind(t.value)));
+    if(ed&&d.k==='group')$$('[data-grp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.grp===t.value.trim().toUpperCase()))});
+  document.addEventListener('change',e=>{
+    const t=e.target,d=t.dataset;
+    if('n'in d){const n=Math.max(1,Math.min(30,Math.round(+t.value)||1));act(()=>{while(S.sorties.length<n)S.sorties.push({seats:S.sorties.at(-1)?.seats??8,time:''});S.sorties.length=n;S.sticks.length=Math.min(S.sticks.length,n);while(S.sticks.length<n)S.sticks.push([]);S.stale=true})}
+    else if(d.r)roster();
+    else if(t.id==='mvto'&&t.value!=='')moveTo(pick.k,+t.value)});
+  document.addEventListener('keydown',e=>{
+    // Enter in the list goes on to the next name
+    if(e.key==='Enter'&&e.target.matches?.('#ros .nm')){const L=$$('#ros .nm'),n=L[L.indexOf(e.target)+1];if(n){e.preventDefault();n.focus();n.select();UI.sfx('move')}}});
+  document.addEventListener('click',e=>{
+    const ro=e.target.closest('.sm[data-edit]');
+    if(ro){UI.sfx('tick');return editor(ro.dataset.edit)}
+    const t=e.target.closest('button');if(!t)return;
+    const d=t.dataset,sw=(a,i,k)=>{[a[i],a[k]]=[a[k],a[i]]};
+    if(d.v)return show(d.v);
+    if(d.pick!==undefined){
+      const k=+d.pick;
+      if(pick?.b){UI.sfx('latch');return addAt(pick.b,k)}
+      if(pick&&pick.k!==k){UI.sfx('latch');return moveIn(pick.k,k)}
+      pick=pick?null:{k};return board()}
+    if(d.bench){pick=pick?.b===d.bench?null:{b:d.bench};return board()}
+    if(d.done){pick=null;return board()}
+    if(d.last){UI.sfx('latch');return addAt(pick.b)}
+    if(d.takeoff)return takeOff(pick.k);
+    if(d.adds){
+      if(pick?.b&&t.matches('.empty')){UI.sfx('latch');return addAt(pick.b)}
+      if(pick&&t.matches('.empty')){UI.sfx('latch');return moveIn(pick.k,S.sticks[S.sel].length-1)}
+      pick=null;board();return SHEET.add()}
+    if(d.addid){closeSheet();return addAt(d.addid)}
+    if(d.sheet)return SHEET[d.sheet]();
+    if(d.goair){show('sort');return}
+    if(d.show)return point(d.show.split(' '));
+    if(d.edit2)return editor(d.edit2);
+    if(d.next){const L=found().includes(J(ed))?found():S.jumpers,n=L[L.indexOf(J(ed))+ +d.next];if(n){ed=n.id;editor();dlg._b.animate(UI.still?[]:[{opacity:0,transform:`translateX(${+d.next*40}px)`},{}],{duration:220,easing:'cubic-bezier(.16,1,.3,1)'})}return}
+    if(d.grp!==undefined)return act(()=>{J(ed).group=d.grp;S.stale=true});
+    if(d.less||d.more)return act(()=>{const j=J(d.less||d.more);j.jumps=Math.max(0,(num(j.jumps)??0)+(d.more?1:-1));S.stale=true});
+    if(d.all){
+      const i=$({exit:'b-exit',open:'b-open',prof:'b-prof'}[d.all]),v=i.value;
+      if(v==='')return UI.bump(i.closest('.step')||i,'nope'),UI.sfx('deny');
+      return act(()=>{S.jumpers.forEach(j=>j[d.all]=v);S.stale=true},{exit:'Exit height set for everyone.',open:'Opening height set for everyone.',prof:'Profile set for everyone.'}[d.all])}
+    if(d.air)return act(()=>S.prog.ac=d.air);
+    if(d.tie)return act(()=>{S.tie=d.tie;S.stale=true});
+    if(d.tab){S.sel=+d.tab;pick=null;board()}
+    else if(d.up||d.dn){const k=pick.k,m=d.up?k-1:k+1;act(()=>{sw(S.sticks[S.sel],k,m);pick={k:m}});if(t.disabled||!document.activeElement||document.activeElement===document.body)$('act').querySelector('button:not(:disabled)')?.focus()}
+    else if(d.ru||d.rd){const k=+(d.ru??d.rd),f=()=>act(()=>{sw(S.profiles,k,d.ru?k-1:k+1);S.stale=true});UI.flip($('rank'),f)}
+    else if(d.rx){const p=S.profiles[d.rx];if(S.jumpers.some(j=>j.prof===p.id))say(`${p.name} is still used by a jumper. Change their profile first.`,{bad:1});else act(()=>S.profiles.splice(d.rx,1),p.name+' removed.',UN)}
+    else if(d.del)remove(d.del);
+    else if(t.id==='ws'){open=!open;panel();UI.sfx('move')}
+    else if(t.id==='make'){show('stick');act(()=>{pick=null;S.sticks=Eng.plan(S);S.stale=false},'Sticks made. Read the checks for each sortie.',UN);boardAll()}
+    else if(t.id==='undo')undo();
+    else if(t.id==='rev'){S.rev=!S.rev;pick=null;head();stage('flip',420);panel();save()}
+    else if(t.id==='c1')copy([S.sel]);
+    else if(t.id==='cA')copy(S.sorties.map((_,i)=>i));
+    else if(t.id==='newj'){$('find').value='';act(()=>{addJ('');S.stale=true});$('name-'+S.jumpers.at(-1).id).focus()}
+    else if(t.id==='newp'){act(()=>S.profiles.push({id:'p'+S.nid++,name:'New profile'}));const i=$('rank').lastElementChild.querySelector('input');i.focus();i.select()}
+    else if(t.id==='ap')act(()=>{S.jumpers.forEach(j=>j.exit=S.prog.exit);S.stale=true},'Exit height set for everyone.');
+    else if(t.id==='deal'){const want=Math.max(0,Math.round(+$('total').value)||0);let got;act(()=>{got=Eng.share(S,want);S.sticks=Eng.plan(S);S.stale=false});say(got<want?`Only ${got} jumps fit: each jumper can jump once per sortie.`:`${got} jumps shared out and sticks made.`,got<want?{bad:1,ms:6000}:UN)}});
+  document.addEventListener('submit',e=>{
+    if(e.target.id!=='pf')return;
+    e.preventDefault();
+    const L=$('paste').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    if(!L.length)return say('Paste at least one name first.',{bad:1});
+    const fill=e.submitter?.value!=='add';
+    closeSheet();
+    act(()=>{L.forEach((n,i)=>{if(fill&&i<S.jumpers.length)S.jumpers[i].name=n;else{addJ(n);S.stale=true}})},`${L.length} name${L.length>1?'s':''} entered.`,UN)});
+}
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script></body></html>

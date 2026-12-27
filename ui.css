@@ -1,0 +1,88 @@
+/* Scrop Drop design kit. Every page loads this first, then adds only what is its own.
+   Night cabin: carbon ground, maroon for actions, bone numerals, sand for data.
+   Green and red are the jump lights. Use them only for go and stop. */
+@import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Sofia+Sans+Extra+Condensed:wght@600;800&display=swap");
+:root{
+  color-scheme:dark;
+  --bg:#0e0b0c; --deck:#161213; --plate:#201a1b; --plate2:#2c2425; --line:#3d3334; --edge:#8d7d7a;
+  --ink:#f4ede3; --soft:#bfb2a9; --dark:#171011;
+  --act:#8c1d3a; --act2:#a92a4b; --sand:#e6c48f; --sky:#86b9dc;
+  --go:#5bcb88; --wait:#f2b84b; --stop:#ff6257; --stopbg:#5a1512; --gobg:#143a26; --waitbg:#43300b;
+  --disp:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif; --text:"Sofia Sans",system-ui,sans-serif;
+  --out:cubic-bezier(.16,1,.3,1); --spring:cubic-bezier(.34,1.5,.5,1);
+  --pad:max(16px,2.4vw);
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%;scrollbar-color:var(--line) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--text);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:var(--disp);font-weight:800;line-height:1;margin:0;letter-spacing:.002em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:24px}
+.num{font-variant-numeric:tabular-nums}
+p{margin:0;max-width:66ch;text-wrap:pretty}a{color:var(--sand)}
+.w{max-width:1320px;margin-inline:auto;padding-inline:var(--pad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.note{color:var(--soft)}
+.go-t{color:var(--go)}.wait-t{color:var(--wait)}.stop-t{color:var(--stop)}
+html.in .solo{display:none!important} /* title already shown by the app shell */
+
+/* keys: they sit on an edge and go down when pressed */
+button,.btn{appearance:none;font:600 17px/1.2 var(--text);color:var(--ink);min-height:48px;padding:10px 18px;border:0;border-radius:3px;cursor:pointer;
+  background:var(--plate2);box-shadow:inset 0 1px 0 #ffffff1c,0 3px 0 #000,0 3px 0 1px #00000080;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none;
+  transition:transform .09s,box-shadow .09s,background .16s,color .16s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media(hover:hover){button:hover:not(:disabled),.btn:hover{background:#3a3031}button.go:hover:not(:disabled),.btn.go:hover{background:var(--act2)}}
+button:active:not(:disabled),.btn:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009,0 0 0 #000}
+button.go,.btn.go{background:var(--act);color:#fff}
+button.stop{background:var(--stopbg);color:#ffd9d4}
+button.bare{background:none;box-shadow:none;padding-inline:10px}button.bare:active{transform:none;background:var(--plate2)}
+button:disabled{color:#8b7f7a;background:var(--plate);box-shadow:none;cursor:default}
+button[aria-pressed=true],button[aria-current=true],button[aria-current=page]{background:var(--ink);color:var(--dark);box-shadow:inset 0 -3px 0 #c9bba9;transform:translateY(2px)}
+:focus-visible{outline:3px solid var(--sand);outline-offset:3px}
+button.icon{width:48px;padding:0;flex:none;font-size:22px}
+
+/* one-of-many selector: ui.js slides the lit block behind the chosen key */
+.seg{position:relative;display:flex;gap:0;background:#000;border-radius:4px;padding:4px;isolation:isolate;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.seg::-webkit-scrollbar{display:none}
+.seg>button{flex:1 0 auto;min-height:46px;background:none!important;box-shadow:none!important;transform:none!important;color:var(--soft);padding:8px 14px;border-radius:3px;scroll-snap-align:center}
+@media(hover:hover){.seg>button:hover{color:var(--ink)}}
+.seg>button[aria-pressed=true],.seg>button[aria-current=true],.seg>button[aria-current=page]{color:var(--dark)}
+.seg>.thumb{position:absolute;z-index:-1;left:0;top:4px;bottom:4px;width:10px;border-radius:3px;background:var(--ink);box-shadow:inset 0 -3px 0 #c9bba9;transition:transform .34s var(--out),width .34s var(--out)}
+
+/* fields: a slot cut into the plate */
+label{display:grid;gap:5px;font-weight:600;align-content:start}label small{font-weight:400;color:var(--soft);font-size:15px}
+input,select,textarea{font:500 17px/1.3 var(--text);color:var(--ink);width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:3px;background:#070506;box-shadow:inset 0 0 0 1px var(--edge),inset 0 2px 6px #000;font-variant-numeric:tabular-nums;transition:box-shadow .15s}
+input:focus,select:focus,textarea:focus{outline:0;box-shadow:inset 0 0 0 2px var(--sand),inset 0 2px 6px #000}
+input::placeholder,textarea::placeholder{color:#94877f}option{background:var(--plate);color:var(--ink)}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=checkbox]{appearance:none;flex:none;width:32px;height:32px;min-height:0;padding:0;border-radius:3px;display:grid;place-items:center;cursor:pointer}
+input[type=checkbox]::after{content:"";width:16px;height:8px;border:solid var(--dark);border-width:0 0 4px 4px;transform:translateY(-2px) rotate(-45deg) scale(0);transition:transform .22s var(--spring)}
+input[type=checkbox]:checked{background:var(--go);box-shadow:none}input[type=checkbox]:checked::after{transform:translateY(-2px) rotate(-45deg) scale(1)}
+/* throttle */
+input[type=range]{appearance:none;padding:0;height:48px;min-height:48px;box-shadow:none;cursor:pointer;touch-action:pan-y;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 5%) 0 100%/100% 9px no-repeat,linear-gradient(#000,#000) 0 50%/100% 8px no-repeat}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:26px;height:36px;border-radius:3px;border:0;background:linear-gradient(90deg,transparent 11px,var(--act) 11px 15px,transparent 15px),var(--ink);box-shadow:0 3px 0 #000,0 6px 14px #000c}
+input[type=range]::-moz-range-thumb{width:26px;height:36px;border-radius:3px;border:0;background:linear-gradient(90deg,transparent 11px,var(--act) 11px 15px,transparent 15px),var(--ink);box-shadow:0 3px 0 #000}
+input[type=range]:focus{box-shadow:none}input[type=range]:focus-visible{outline:3px solid var(--sand);outline-offset:0}
+
+/* surfaces */
+.plate{background:var(--plate);border-radius:4px;box-shadow:inset 0 1px 0 #ffffff14;padding:16px 18px}
+.ticks{height:10px;border:0;margin:0;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 50px) 0 0/100% 10px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10px) 0 0/100% 5px no-repeat}
+.lamp{display:inline-block;width:14px;height:14px;border-radius:50%;background:#3a3031;box-shadow:inset 0 1px 3px #000;flex:none}
+.lamp.g{background:var(--go);box-shadow:0 0 14px #5bcb8890}.lamp.r{background:var(--stop);box-shadow:0 0 14px #ff625790}.lamp.y{background:var(--wait);box-shadow:0 0 14px #f2b84b80}
+details>summary{cursor:pointer;font-weight:600;min-height:48px;display:flex;align-items:center;gap:10px;list-style:none}details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";width:9px;height:9px;border:solid var(--sand);border-width:0 3px 3px 0;transform:rotate(-45deg);transition:transform .2s var(--out);flex:none}details[open]>summary::before{transform:rotate(45deg)}
+.dial{display:block;width:100%;height:auto;aspect-ratio:1}
+.dial text{font-family:var(--disp);font-weight:800;fill:var(--ink);text-anchor:middle}
+
+/* hold to confirm (UI.hold) */
+.hold{position:relative;overflow:hidden;isolation:isolate}.hold::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--stop);opacity:.75;transform:scaleX(var(--h,0));transform-origin:0 50%}
+/* messages and sheets */
+#toasts{position:fixed;z-index:90;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:8px;pointer-events:none;padding-inline:12px}
+#toasts>div{pointer-events:auto;background:var(--ink);color:var(--dark);font-weight:600;border-radius:3px;padding:8px 8px 8px 16px;min-height:52px;display:flex;align-items:center;gap:12px;max-width:560px;box-shadow:0 12px 34px #000c;animation:rise .34s var(--out)}
+#toasts>div.bad{background:var(--stopbg);color:#ffe3df}#toasts>div>span{padding-right:8px}#toasts button{min-height:44px;padding:6px 14px;flex:none}#toasts .off{opacity:0;transform:translateY(10px);transition:.2s}
+dialog.sheet{border:0;padding:0;color:var(--ink);background:var(--deck);width:min(640px,100%);max-width:none;max-height:min(88dvh,820px);margin:auto auto 0;border-radius:8px 8px 0 0;box-shadow:0 -1px 0 #ffffff26,0 -20px 60px #000;overflow:auto;overscroll-behavior:contain}
+dialog.sheet[open]{animation:rise .36s var(--out)}dialog.sheet::backdrop{background:#050304c9}
+dialog.sheet>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--deck);padding:14px 14px 10px 20px}dialog.sheet>div{padding:4px 20px calc(24px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){dialog.sheet{margin:auto;border-radius:6px}}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}}
+@keyframes hit{0%{transform:scale(1)}40%{transform:scale(1.045)}100%{transform:scale(1)}}.hit{animation:hit .28s var(--out)}
+@keyframes nope{25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}.nope{animation:nope .26s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

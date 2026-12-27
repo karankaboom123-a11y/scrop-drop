@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canopy route log</title>
+<meta name="claude:search" content="A skydive recorder and replay. Open a GPS recording (FlySight CSV, GPX, a plain CSV or a phone recording) and it finds the exit height, deployment height and canopy route, then replays the jump in a large 3D view with a follow camera, a height tape you drag, an altimeter dial marked replay, falling and ground speed, playback speeds and a saved jump list with small profiles. Dark carbon cabin look with maroon keys, sand freefall and blue canopy route. Also known as a skydiving logbook, jump logger or GPS track viewer.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<script>if(!window.Phone&&!UI.hosted)document.write('<script src="webphone.js"><\/script>')</script>
+<style>
+/* ---- frame: header, one screen, safety line. Freefall is always sand, canopy is always sky */
+html,body{height:100%}
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;--ff:var(--sand);--cp:var(--sky)}
+main{flex:1;min-height:0;position:relative;overflow:hidden auto;overscroll-behavior:contain}
+header.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:8px var(--pad)}
+header.top h1{font-size:23px;grid-column:1/-1}
+#nav{grid-column:1/-1}
+#nav button{padding-inline:10px}
+#nav .live::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--wait);flex:none}
+#nav .live.ok::before{background:var(--go)}
+#jn{justify-content:flex-start;text-align:start;min-height:44px;padding:4px 0;font:800 26px/1.05 var(--disp)}
+#jn b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-block:1px}
+#sim{display:block;font:600 14px/1.15 var(--text);color:var(--sand);white-space:nowrap}
+#jn svg{flex:none}
+#units button{min-width:44px;min-height:40px;padding:6px 10px}
+#top-open{display:none}
+#file{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0;pointer-events:none}
+body.is-rec #jn,body.is-rec #units{display:none}
+.safe{flex:none;background:#000;padding:7px var(--pad) calc(7px + env(safe-area-inset-bottom,0px));font-weight:600;font-size:15px;line-height:1.3}
+.safe p{max-width:none}
+[data-view]{animation:swap .24s var(--out)}
+@keyframes swap{from{opacity:.2}}
+
+/* message strip */
+#msg{position:absolute;z-index:20;left:var(--pad);right:var(--pad);top:4px;display:flex;gap:10px;align-items:center;max-width:760px;margin-inline:auto;background:var(--ink);color:var(--dark);font-weight:600;line-height:1.35;border-radius:3px;padding:6px 6px 6px 14px;box-shadow:0 12px 34px #000c;animation:rise .3s var(--out)}
+#msg.bad{background:var(--stopbg);color:#ffe3df}
+#msg span{flex:1}
+#msg button{flex:none;background:none;box-shadow:none;color:inherit;width:44px;min-height:44px}
+#dropz{position:fixed;inset:14px;z-index:60;display:grid;place-items:center;background:#0e0b0cf2;border:3px dashed var(--sand);border-radius:4px;font:800 40px/1 var(--disp);text-align:center;pointer-events:none}
+
+/* ---- replay */
+#vj{min-height:100%;display:flex;flex-direction:column}
+#key{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0 10px;padding:0 var(--pad) 8px}
+#key b{display:block;font-size:25px;white-space:nowrap}
+#key span{display:block;font-size:14px;line-height:1.2;color:var(--soft);white-space:nowrap}
+#vj>#stage:first-child{margin-top:0}
+#dkey #key{padding:14px 0 0}
+#stage{flex:1;min-height:350px;display:grid;grid-template-columns:minmax(0,1fr) var(--tw);--tw:90px;--dz:112px;border-block:1px solid var(--line)}
+.air{position:relative;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#map:active{cursor:grabbing}
+.cams{position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;pointer-events:none}
+.cams>*{pointer-events:auto}
+.cams .seg button{padding-inline:9px;min-height:40px}
+.cams .lg{display:none}
+#td{width:48px;padding:0;flex:none}
+.side{position:absolute;left:8px;top:64px;display:grid;gap:8px}
+.side button{width:48px;padding:0}
+.side svg{flex:none}
+#nose{transition:none}
+#hint{position:absolute;left:10px;bottom:126px;font-size:14px;line-height:1.2;color:var(--soft);pointer-events:none}
+#hud{position:absolute;left:8px;bottom:8px;display:grid;grid-template-columns:var(--dz) auto;gap:10px;align-items:end;pointer-events:none;text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
+#alt .v,#alt .un{display:none}
+#alt text{font-size:25px}
+#ph{display:flex;align-items:center;gap:7px;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;margin-bottom:5px}
+#ph i{width:14px;height:5px;background:var(--soft);flex:none}
+#ph.f i{background:var(--ff)}
+#ph.c i{background:var(--cp)}
+#rh{display:none;white-space:nowrap;margin:1px 0 2px}
+#hud dl{margin:0;display:grid;grid-template-columns:auto auto;gap:0 8px;align-items:baseline;justify-content:start}
+#hud dt{font-size:14px;line-height:1.2;color:var(--soft);white-space:nowrap}
+#hud dd{margin:0;font-size:22px;line-height:1.05;white-space:nowrap}
+/* height tape */
+#tape{position:relative;background:#070506;touch-action:none;cursor:ns-resize;user-select:none;-webkit-user-select:none;box-shadow:inset 1px 0 0 var(--line)}
+#tcv{position:absolute;inset:0;width:100%;height:100%}
+#tape button{position:absolute;left:11px;right:3px;top:0;min-height:44px;padding:0;font-size:14px;will-change:transform;box-shadow:inset 0 1px 0 #ffffff1c,0 2px 0 #000;touch-action:none}
+#tape button:active{box-shadow:none}
+#tape button{flex-direction:column;gap:0;line-height:1.1}
+#tape button b{font-size:21px;line-height:.95}
+#lug{position:absolute;left:0;right:0;top:-17px;height:34px;background:var(--ink);color:var(--dark);border-radius:3px;display:grid;place-items:center end;padding-right:8px;font-size:25px;pointer-events:none;box-shadow:0 3px 0 #000,0 6px 12px #000a;will-change:transform}
+#lug::before{content:"";position:absolute;left:0;width:22px;top:15px;height:4px;background:var(--act)}
+/* timeline and transport */
+.deck{padding:8px var(--pad) 10px;display:grid;gap:9px;background:var(--deck)}
+.line{position:relative;height:66px}
+#prof{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:ew-resize;border-radius:3px;background:#070506}
+#scrub{position:absolute;inset:auto 0 0;width:100%;height:20px;min-height:0;opacity:0;pointer-events:none}
+.line:has(#scrub:focus-visible) #prof{outline:3px solid var(--sand);outline-offset:2px}
+.tx{display:flex;gap:6px;justify-content:space-between}
+.tx>button{flex:none;width:48px;padding:0}
+#pl{flex:1 1 90px;max-width:220px;width:auto;font-size:19px}
+#spd button{min-width:44px;padding-inline:4px;min-height:42px}
+@media(min-width:860px){
+  header.top{display:flex;gap:18px}
+  header.top h1{font-size:34px}
+  #nav{flex:none}
+  #nav button{padding-inline:18px}
+  #jn{flex:1;justify-content:flex-end;font-size:28px}
+  #key{justify-content:start;gap:0 clamp(28px,5vw,80px);padding-bottom:12px}
+  #key b{font-size:clamp(38px,3.6vw,50px)}
+  #key span{font-size:16px}
+  #stage{--tw:132px;--dz:clamp(170px,27vh,250px)}
+  .cams{left:16px;top:14px}.side{left:16px;top:74px}
+  .cams .seg button{padding-inline:16px}.cams .lg{display:inline}
+  #jn>span{text-align:end}#sim{font-size:15px}
+  #hint{left:78px;top:86px;bottom:auto;font-size:16px}
+  #hint::after{content:". Scroll to zoom, tap the route to go there"}
+  #hud{left:16px;bottom:14px;gap:20px}
+  #alt .un{display:inline}#alt text{font-size:21px}#alt .un{font-size:17px}
+  #ph{font-size:19px;margin:0}#rh{display:block;font-size:clamp(56px,9vh,84px)}
+  #hud dt{font-size:16px}#hud dd{font-size:32px}#hud dl{gap:0 14px}
+  #tape button{left:20px;font-size:16px}
+  #lug{font-size:31px;height:40px;top:-20px;padding-right:14px}#lug::before{top:18px;width:30px}
+  .deck{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:20px}
+  .line{order:2;height:88px}
+  .tx{width:430px}
+}
+@media(max-height:560px) and (min-width:700px){#stage{--dz:120px;min-height:300px}#rh{font-size:40px}#hud dd{font-size:22px}}
+
+/* ---- details */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px clamp(28px,5vw,72px);padding-block:18px 32px}
+.two>*{display:grid;gap:34px;align-content:start}
+.facts{margin:10px 0 0}
+.facts>div,.facts>button{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;min-height:44px;padding:9px 0;border-radius:0;border-top:1px solid var(--line);background:none;box-shadow:none;text-align:start;font-weight:400}
+.facts dt,.facts span{color:var(--soft)}
+.facts dd,.facts b{margin:0;font:800 24px/1 var(--disp);text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
+.facts>button:active{transform:none}
+.facts>button span{color:var(--ink);text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
+.gates{display:grid;margin-top:10px}
+.gates button{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;align-items:baseline;padding:10px 0;border-radius:0;border-top:1px solid var(--line);background:none;box-shadow:none;text-align:start;font-weight:400}
+.gates button:active{transform:none}
+.gates b{font:800 26px/1 var(--disp)}
+.gates span{text-align:end;line-height:1.25}
+.gates i{grid-column:1/-1;height:7px;background:#000;position:relative}
+.gates i::before{content:"";position:absolute;inset:0;background:var(--cp);transform-origin:0 50%;transform:scaleX(var(--k));transition:transform .4s var(--out)}
+@media(hover:hover){.facts>button:hover,.gates button:hover{background:var(--plate)!important}}
+.fix{margin-top:16px}
+.fix h3{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.fix h3 span{font:400 16px/1.3 var(--text);color:var(--soft)}
+.fix canvas{display:block;width:100%;height:120px;background:#070506;border-radius:3px;margin:8px 0}
+.fix .row button{flex:1}
+form{display:grid;gap:14px}
+textarea{resize:vertical}
+.warns{margin:8px 0 0;padding-inline-start:20px}
+.warns li,#how li{margin:6px 0;max-width:66ch}
+#how{padding-inline-start:20px;margin:0}
+
+/* ---- logbook */
+.log{padding-block:18px 32px;max-width:980px}
+.logh{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;background:var(--deck)}
+#list .it{display:grid;grid-template-columns:clamp(96px,26vw,210px) minmax(0,1fr);gap:14px;justify-content:stretch;text-align:start;padding:8px;background:none;box-shadow:none;border-radius:3px;font-weight:400;align-items:center}
+#list .it:active{transform:none}
+#list .it[aria-current=true]{background:var(--ink);transform:none;box-shadow:none}
+#list svg{display:block;width:100%;height:64px;background:#070506;border-radius:2px}
+#list strong{display:block;font:800 25px/1.05 var(--disp);overflow-wrap:anywhere}
+#list .it span{display:block;line-height:1.3}
+#list .it em{display:block;font-style:normal;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list .it[aria-current=true] em{color:#5a4b47}
+#list .rm{align-self:center;margin-inline:4px;padding-inline:12px}
+@media(max-width:560px){#list .it{grid-template-columns:72px minmax(0,1fr);gap:10px}#list strong{font-size:21px}#list .rm{padding-inline:9px;margin-inline:2px}}
+@media(hover:hover){#list .it:hover:not([aria-current=true]){background:var(--plate)}}
+
+/* ---- recorder. A flat key and a flat lit panel on purpose: nothing here may look like an altimeter */
+.rec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px clamp(28px,5vw,72px);padding-block:14px 32px}
+.rec>*{display:grid;gap:14px;align-content:start}
+#go{height:clamp(230px,38dvh,360px);width:100%;flex-direction:column;gap:10px;border-radius:6px;margin-bottom:10px;box-shadow:inset 0 2px 0 #ffffff38,inset 0 -10px 0 #5f1026,0 12px 0 #000;font-size:21px}
+#go b{font:800 clamp(92px,24vw,150px)/.8 var(--disp)}
+#go:active{transform:translateY(10px)!important;box-shadow:inset 0 4px 12px #0009,0 2px 0 #000!important}
+#live{background:var(--ink);color:var(--dark);border-radius:6px;padding:14px 18px 16px;height:clamp(214px,30dvh,320px);display:grid;align-content:space-between;animation:rise .3s var(--out)}
+#live p{font-weight:700;font-size:21px;max-width:none}
+#live .lt{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#live #tm{font-family:var(--disp);font-weight:800;font-size:clamp(108px,31vw,170px);line-height:.8}
+#secs{height:26px;background:repeating-linear-gradient(90deg,#b9aa9b 0 2px,transparent 2px calc(100%/60)) 0 0/100% 100%;position:relative;overflow:hidden}
+#secs i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--act) 0 3px,transparent 3px calc(100%/60)) 0 0/100% 100%;clip-path:inset(0 calc(100% - var(--s,0)*100%/60) 0 0)}
+#stp{min-height:76px;font-size:24px;width:100%}
+#pkb{min-height:56px;width:100%}
+#chk{list-style:none;margin:0;padding:0}
+#chk li{display:grid;grid-template-columns:14px auto 1fr;gap:12px;align-items:center;min-height:46px}
+#chk li+li{border-top:1px solid var(--line)}
+#rm:empty{display:none}
+#chk b{text-align:end}
+#rerr{background:var(--stopbg);color:#ffe3df;font-weight:600;padding:12px 14px;border-radius:3px;max-width:none}
+#rm{font-weight:600}
+#raw .q{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+#raw .q b{font:800 24px/1 var(--disp)}
+#raw .q .row button{flex:1 1 auto;padding-inline:12px}
+@media(min-width:1180px){#top-open{display:inline-flex}body.is-rec #top-open{margin-inline-start:auto}.logh [data-open]{display:none}}
+@media(max-width:859px){.two,.rec{grid-template-columns:minmax(0,1fr)}.deck{position:sticky;bottom:0;z-index:3}}
+.seg>button{position:relative}.seg>button::after{content:'';position:absolute;inset:-4px 0}/* the whole strip takes the finger */
+@media(max-width:380px){#alt text{font-size:28px}#stage{--dz:100px;--tw:86px}#hud{gap:8px;left:6px}#hud dl{gap:0 6px}#hud dd{font-size:21px}#hint{bottom:112px}.cams{gap:4px;left:5px;right:4px}.cams .seg button{padding-inline:7px}}
+@media(max-width:859px) and (max-height:700px){#alt text{font-size:28px}#stage{min-height:300px;--dz:100px}.line{height:52px}.deck{gap:7px;padding-block:6px 8px}#hint{bottom:104px}#rerr{padding:8px 12px;line-height:1.35}}
+/* the safety line is never covered by a message */
+#toasts{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+/* nor by the round menu key of the app, which stands 28px into this page on phones */
+@media(max-width:899px){html.in .safe{padding-bottom:32px}html.in #toasts{bottom:86px}}
+</style></head><body>
+
+<header class="top">
+<h1 id="title" class="solo">Canopy route log</h1>
+<nav id="nav" class="seg" aria-label="Screens"><button data-v="rec" data-phone hidden>Record</button><button data-v="jump">Replay</button><button data-v="det">Details</button><button data-v="log">Logbook</button></nav>
+<button id="jn" class="bare"><span><b id="jnm"></b><span id="sim" hidden>Simulated, not a real jump</span></span><svg width="14" height="10" aria-hidden="true"><path d="M2 2l5 5 5-5" fill="none" stroke="#e6c48f" stroke-width="3"/></svg></button>
+<button id="top-open" class="go" data-open>Open a recording</button>
+<div id="units" class="seg" role="group" aria-label="Units"><button id="ft" aria-pressed="true" aria-label="Feet">ft</button><button id="me" aria-pressed="false" aria-label="Meters">m</button></div>
+<input id="file" type="file" accept=".csv,.gpx,.txt,text/csv" tabindex="-1" aria-label="Open a recording">
+</header>
+
+<main>
+<div id="msg" role="status" hidden><span></span><button aria-label="Close message" data-sfx="back">✕</button></div>
+
+<div id="recv" data-view="rec" class="w" hidden></div>
+
+<div id="vj" data-view="jump">
+<section id="key" aria-label="Main readings">
+<div><b class="num" id="kE"></b><span>Exit altitude</span></div><div><b class="num" id="kD"></b><span>Deployment</span></div><div><b class="num" id="kC"></b><span>Canopy time</span></div><div><b class="num" id="kR"></b><span>Canopy route</span></div></section>
+<div id="stage">
+<div class="air">
+<canvas id="map" tabindex="0" role="img" aria-label="The jump in 3D over the ground. Drag to turn, pinch or scroll to zoom, tap the route to go to that point. Arrow keys turn, plus and minus zoom."></canvas>
+<div class="cams"><div class="seg" role="group" aria-label="Camera"><button id="all" aria-pressed="true" aria-label="Whole jump"><span>Whole<span class="lg"> jump</span></span></button><button id="can" aria-pressed="false">Canopy</button><button id="fol" aria-pressed="false">Follow</button></div><button id="td" aria-pressed="true" aria-label="3D view. Off shows it from above, north up">3D</button></div>
+<div class="side"><button id="snd" aria-pressed="true" aria-label="Wind sound during playback"><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M2 9h5l6-6v18l-6-6H2z" fill="currentColor"/><path class="on" d="M17 8q3 4 0 8M20.5 5q5.500 7 0 14" fill="none" stroke="currentColor" stroke-width="2.4"/><path class="off" d="M17 9l7 7M24 9l-7 7" stroke="currentColor" stroke-width="2.4"/></svg></button>
+<button id="rv" aria-label="Reset the view" data-sfx="back" hidden><svg width="34" height="34" viewBox="-17 -17 34 34" aria-hidden="true"><g id="nose"><path d="M0-15L5 0H-5Z" fill="#f4ede3"/><path d="M0 15L5 0H-5Z" fill="#8d7d7a"/></g></svg></button></div>
+<p id="hint" hidden>Drag to turn</p>
+<div id="hud"><div id="alt"></div><div><p id="ph"><i></i><span></span></p><p id="rh" class="num"></p><dl><dt>Falling</dt><dd class="num" id="rv1"></dd><dt>Over ground</dt><dd class="num" id="rv2"></dd><dt>To landing</dt><dd class="num" id="rv3"></dd></dl></div></div>
+</div>
+<div id="tape" aria-label="Height tape" role="group"><canvas id="tcv" aria-hidden="true"></canvas><button data-m="e">Exit<b class="num"></b></button><button data-m="d">Deployment<b class="num"></b></button><button data-m="l">Landing</button><div id="lug" class="num" aria-hidden="true"></div></div>
+</div>
+<div class="deck">
+<div class="line"><canvas id="prof" role="img" aria-label="Height above the landing point over time"></canvas><input id="scrub" type="range" min="0" max="1000" value="620" aria-label="Time in jump"></div>
+<div class="tx"><button id="pv" aria-label="Previous moment"><svg width="22" height="20" aria-hidden="true"><path d="M20 1v18L6 10zM2 1h4v18H2z" fill="currentColor"/></svg></button><button id="pl" class="go"></button><button id="nx" aria-label="Next moment"><svg width="22" height="20" aria-hidden="true"><path d="M2 1v18l14-9zM16 1h4v18h-4z" fill="currentColor"/></svg></button><div id="spd" class="seg" role="group" aria-label="Playback speed"><button data-s="1" aria-label="Real time">1×</button><button data-s="4" aria-label="4 times faster">4×</button><button data-s="10" aria-label="10 times faster">10×</button></div></div>
+</div>
+</div>
+
+<div data-view="det" class="w" hidden><div id="dkey"></div><div class="two">
+<div>
+<section><h2>This jump</h2><div id="more" class="facts"></div></section>
+<section><h2>Height along the route</h2><p class="note" style="margin-top:8px">The bar is the distance from landing. Tap a height to see it in the replay.</p><div id="gates" class="gates"></div></section>
+</div>
+<div>
+<form id="f"><label for="nm">Jump name<input id="nm" maxlength="80"></label><label for="nt">Notes<textarea id="nt" rows="3" maxlength="1000" placeholder="Pattern, wind, what to change next time"></textarea></label></form>
+<section id="wsec" hidden><h2>About this recording</h2><ul id="warns" class="warns"></ul></section>
+<section><h2>Correct the markers</h2><p class="note" style="margin-top:8px">Exit and deployment are worked out from falling speed. If one looks wrong, move it a second at a time.</p>
+<div class="fix"><h3>Exit<span id="fe-t"></span></h3><canvas id="fe" aria-hidden="true"></canvas><div class="row"><button id="e-">1 s earlier</button><button id="e+">1 s later</button></div></div>
+<div class="fix"><h3>Deployment<span id="fd-t"></span></h3><canvas id="fd" aria-hidden="true"></canvas><div class="row"><button id="d-">1 s earlier</button><button id="d+">1 s later</button></div></div>
+<div class="row" style="margin-top:14px"><button id="rs" data-sfx="back">Reset both</button></div></section>
+<details><summary>How it reads a jump</summary><ul id="how"><li>Heights are measured from where you landed.</li><li>Exit is where falling speed first climbs and keeps climbing.</li><li>Deployment is the last moment before that speed collapses, so it can differ from the instant you pulled.</li><li>The route is GPS position, drawn from the landing point.</li></ul></details>
+</div>
+</div></div>
+
+<div data-view="log" class="w" hidden><div class="log">
+<div class="logh"><h2>Saved jumps</h2><button class="go" data-open>Open a recording</button></div>
+<ul id="list"></ul>
+<p class="note" style="margin-top:16px">It reads FlySight CSV, GPX, CSV and phone recordings. You can also drop a file on this page.</p>
+<p class="note" id="sv" style="margin-top:8px">Jumps are kept in this browser only. Files are read on your device and are not uploaded.</p>
+</div></div>
+</main>
+<footer class="safe"><p>For review on the ground only. Never use it as an altimeter or to decide when to deploy.</p></footer>
+<div id="dropz" hidden>Drop the file to open it</div>
+
+<script>
+//ENGINE
+const Eng=(()=>{
+const med=a=>{a=[...a].sort((x,y)=>x-y);return a[a.length>>1]};
+const toT=s=>{s=String(s).trim();if(/^[\d.]+$/.test(s))return parseFloat(s)*(parseFloat(s)>1e11?.001:1);const d=Date.parse(s);return d/1000};
+function csv(txt){const L=txt.split(/\r?\n/).filter(x=>x.trim());let c=null,out=[];
+ const map=h=>{h=h.map(x=>x.trim().toLowerCase());const f=(...n)=>h.findIndex(x=>n.includes(x));const r={t:f('time','timestamp','datetime','utc','seconds','t'),la:f('lat','latitude'),lo:f('lon','lng','long','longitude'),h:f('hmsl','alt','altitude','ele','elevation','height','altitude (m)','alt_m','altitude_m')};return Object.values(r).every(i=>i>=0)?r:null};
+ for(const l of L){const p=l.split(/[,;\t]/);if(p[0]==='$COL'&&p[1]==='GNSS'){c=map(p.slice(1));continue}if(p[0][0]==='$'&&p[0]!=='$GNSS')continue;if(!c){c=map(p);continue}
+  const q={t:toT(p[c.t]),la:+p[c.la],lo:+p[c.lo],h:+p[c.h]};if(p[c.la]!==''&&[q.t,q.la,q.lo,q.h].every(Number.isFinite)&&(q.la||q.lo))out.push(q)}
+ if(!c)throw Error('This file has no time, latitude, longitude and altitude columns that I recognise.');return out}
+function gpx(txt){const out=[];for(const m of txt.matchAll(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g)){const a=n=>+(m[1].match(new RegExp('\\b'+n+'="([^"]+)"'))||[])[1],e=(m[2].match(/<ele>([^<]+)/)||[])[1],t=(m[2].match(/<time>([^<]+)/)||[])[1];const q={t:toT(t||''),la:a('lat'),lo:a('lon'),h:+e};if(e&&t&&Object.values(q).every(Number.isFinite))out.push(q)}return out}
+function load(txt){if(/^[GBS],/m.test(txt.slice(0,400))){const r=phone(txt);load.warn=r.warn;return r.P}load.warn=[];let p=/<gpx/i.test(txt)?gpx(txt):csv(txt);p.sort((a,b)=>a.t-b.t);if(p.length<30)throw Error('There are too few usable points in this file to find a jump.');
+ const o=[];let lt=-1e18;for(const q of p)if(q.t-lt>=.45){o.push(q);lt=q.t}
+ const z=o[o.length-1],g=med(o.slice(-10).map(q=>q.h)),k=Math.cos(z.la*Math.PI/180)*111320;
+ return o.map(q=>[+(q.t-o[0].t).toFixed(2),+((q.lo-z.lo)*k).toFixed(1),+((q.la-z.la)*111320).toFixed(1),+(q.h-g).toFixed(1)])}
+function fall(P){const n=P.length,v=new Array(n).fill(0);let a=0,b=0;for(let i=0;i<n;i++){while(P[i][0]-P[a][0]>1.6)a++;while(b<n-1&&P[b+1][0]-P[i][0]<=1.6)b++;const d=P[b][0]-P[a][0];v[i]=d>0?-(P[b][3]-P[a][3])/d:0}return v}
+function find(P){const v=fall(P),n=P.length,win=(i,s,f)=>{let j=i,c=0;while(j<n&&P[j][0]-P[i][0]<=s){if(!f(v[j],j))return false;j++;c++}return c>2};
+ let e=-1;for(let i=0;i<n;i++)if(v[i]>8&&P[i][3]>250&&win(i,3,x=>x>8)){e=i;break}
+ if(e<0)throw Error('I could not find a freefall in this file. It may be a different kind of recording.');
+ while(e>0&&v[e-1]>2)e--;
+ let pk=0,d=-1;for(let i=e;i<n;i++){let w=0;for(let j=i;j>=e&&P[i][0]-P[j][0]<=12;j--)w=Math.max(w,v[j]);pk=Math.max(pk,v[i]);if(pk>12&&v[i]<Math.max(8,.45*w)&&win(i,4,x=>x<.6*w)){d=i;while(d>e&&v[d]<.85*w)d--;break}}
+ if(d<0)throw Error('I found an exit but no parachute opening in this file.');
+ let l=n-1;for(let i=d;i<n;i++)if(P[i][3]<3){l=i;break}return{e,d,l}}
+const dist=(P,a,b)=>{const M=i=>{let x=0,y=0,c=0;for(let j=Math.max(a,i-2);j<=Math.min(b,i+2);j++){x+=P[j][1];y+=P[j][2];c++}return[0,x/c,y/c]};let s=0,q=M(a);for(let i=a+1;i<=b;i++){const r=M(i),m=Math.hypot(r[1]-q[1],r[2]-q[2]);if(m>=4||i===b){s+=m;q=r}}return s};
+function stats(P,m){const v=fall(P),T=(a,b)=>P[b][0]-P[a][0],ff=T(m.e,m.d),ct=T(m.d,m.l),r=dist(P,m.d,m.l),dr=P[m.d][3]-P[m.l][3];let mx=0;for(let i=m.e;i<=m.d;i++)mx=Math.max(mx,v[i]);
+ let k=m.l;while(k>m.d&&P[m.l][0]-P[k][0]<8)k--;const hd=(Math.atan2(P[m.l][1]-P[k][1],P[m.l][2]-P[k][2])*180/Math.PI+360)%360;
+ return{exit:P[m.e][3],dep:P[m.d][3],ff,ct,route:r,max:mx,avg:(P[m.e][3]-P[m.d][3])/ff,gs:r/ct,sink:dr/ct,glide:r/dr,away:Math.hypot(P[m.d][1]-P[m.l][1],P[m.d][2]-P[m.l][2]),far:Math.max(...P.slice(m.d,m.l+1).map(q=>Math.hypot(q[1]-P[m.l][1],q[2]-P[m.l][2]))),hd}}
+function sample(){const P=[],H=3990,D=1190,dt=.5;let t=0,x=-3882,y=1290,h=3700,vx=46,vy=-13;for(;t<60;t+=dt){P.push([t,x,y,h]);x+=vx*dt;y+=vy*dt;h=Math.min(H,h+7*dt)}
+ let vd=0;while(h>D){P.push([t,x,y,h]);vd=Math.min(54,vd+(9.81*(1-(vd/54)**2))*dt);h-=vd*dt;vx=vx*.93+.4;vy=vy*.93;x+=vx*dt;y+=vy*dt;t+=dt}
+ while(vd>6){P.push([t,x,y,h]);vd=vd*.72+5.4*.28;h-=vd*dt;x+=3*dt;y+=2*dt;t+=dt}
+ const ox=x,oy=y,W=[[x,y],[-430,372],[-350,270],[-420,150],[-540,190],[-530,310],[-400,330],[-270,230],[-190,110],[-90,150],[60,165],[200,140],[270,70],[215,8],[100,2],[0,0]];
+ const cr=(a,b,c,d,u)=>.5*(2*b+(c-a)*u+(2*a-5*b+4*c-d)*u*u+(3*b-a-3*c+d)*u*u*u),Q=[];for(let i=0;i<W.length-1;i++)for(let u=0;u<1;u+=.02){const g=j=>W[Math.max(0,Math.min(W.length-1,j))];Q.push([0,1].map(k=>cr(g(i-1)[k],g(i)[k],g(i+1)[k],g(i+2)[k],u)))}Q.push([0,0]);
+ const A=[0];for(let i=1;i<Q.length;i++)A.push(A[i-1]+Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]));const tot=A[A.length-1],N=Math.round(h/5.3/dt),h0=h;let j=0;
+ for(let i=1;i<=N;i++){const s=tot*i/N;while(j<A.length-2&&A[j+1]<s)j++;const u=Math.min(1,(s-A[j])/(A[j+1]-A[j]||1));P.push([t,Q[j][0]+(Q[j+1][0]-Q[j][0])*u,Q[j][1]+(Q[j+1][1]-Q[j][1])*u,h0*(1-i/N)]);t+=dt}
+ for(let i=0;i<20;i++){P.push([t,0,0,0]);t+=dt}return P.map(p=>p.map(q=>+q.toFixed(2)))}
+
+// phone recording: lines G,seconds,lat,lon,altitude m,accuracy and B,seconds,hPa
+function phone(txt){const G=[],B=[];for(const l of txt.split('\n')){const p=l.split(',');if(p[0]==='G'&&p.length>=5){const q=p.slice(1).map(Number);if(q.slice(0,3).every(Number.isFinite)&&(q[1]||q[2]))G.push(q)}else if(p[0]==='B'){const q=[+p[1],+p[2]];if(q.every(Number.isFinite)&&q[1]>100&&q[1]<1100)B.push(q)}}
+ if(G.length<10)throw Error('The phone got too few GPS positions. Keep it near the outside of your clothing next time.');G.sort((a,b)=>a[0]-b[0]);B.sort((a,b)=>a[0]-b[0]);
+ const L=G[G.length-1],k=Math.cos(L[1]*Math.PI/180)*111320,tE=Math.max(L[0],B.length?B[B.length-1][0]:0),gg=med(G.filter(g=>g[0]>L[0]-15).map(g=>g[3]||0)),warn=[];let H;
+ if(B.length>50){const p0=med(B.filter(b=>b[0]>tE-12).map(b=>b[1])),raw=B.map(b=>[b[0],44330*(1-Math.pow(b[1]/p0,.190284))]);
+  // real air is warmer or colder than the standard: scale pressure height to GPS height using the climb
+  let j=0;const rt=[];for(const g of G){if(!(g[4]<=20)||!Number.isFinite(g[3]))continue;while(j<raw.length-1&&raw[j+1][0]<=g[0])j++;const b=raw[j][1],h=g[3]-gg;if(b>600&&Math.abs(raw[j][0]-g[0])<2&&(j<1||Math.abs(raw[Math.min(raw.length-1,j+5)][1]-raw[Math.max(0,j-5)][1])/(raw[Math.min(raw.length-1,j+5)][0]-raw[Math.max(0,j-5)][0]||1)<15))rt.push(h/b)}
+  const c=rt.length>20?Math.max(.88,Math.min(1.14,med(rt))):1;if(rt.length<=20)warn.push('Heights use air pressure only, without a GPS check, so they can be a few percent off.');H=raw.map(b=>[b[0],b[1]*c])}
+ else{warn.push('This phone gave no air pressure readings, so heights come from GPS and are less exact.');H=G.filter(g=>Number.isFinite(g[3])).map(g=>[g[0],g[3]-gg])}
+ if(H.length<30)throw Error('There are too few height readings in this recording.');
+ const out=[];let i=0,j=0,lt=-1e9,gap=0;for(const h of H){if(h[0]<G[0][0]||h[0]>L[0]+1||h[0]-lt<.45)continue;while(i<G.length-2&&G[i+1][0]<h[0])i++;const a=G[i],b=G[Math.min(i+1,G.length-1)],u=b[0]>a[0]?Math.max(0,Math.min(1,(h[0]-a[0])/(b[0]-a[0]))):0;gap=Math.max(gap,b[0]-a[0]);out.push([h[0],(a[2]+(b[2]-a[2])*u-L[2])*k,(a[1]+(b[1]-a[1])*u-L[1])*111320,h[1]]);lt=h[0]}
+ if(gap>8)warn.push('GPS dropped out for up to '+Math.round(gap)+' s, so part of the route is drawn as a straight line.');
+ let a0=0;const sm=t=>{while(a0<H.length&&H[a0][0]<t-.8)a0++;const w=[];for(let q=a0;q<H.length&&H[q][0]<=t+.8;q++)w.push(H[q]);if(w.length<3)return null;let sw=0,sx=0,sy=0,xx=0,xy=0;for(const[x,y]of w){const X=x-t;sw++;sx+=X;sy+=y;xx+=X*X;xy+=X*y}const D=sw*xx-sx*sx;return Math.abs(D)<1e-6?sy/sw:(sy*xx-sx*xy)/D};
+ let m=out.map(o=>[+(o[0]-out[0][0]).toFixed(2),o[1],o[2],sm(o[0])??o[3]]);const f=find(m);
+ // landed = 15 s of level, slow movement after opening; heights and route are measured from there
+ let l=m.length-1;for(let q=f.d;q<m.length;q++){let e=q,lo=1e9,hi=-1e9,mv=0;while(e<m.length&&m[e][0]-m[q][0]<=15){lo=Math.min(lo,m[e][3]);hi=Math.max(hi,m[e][3]);mv=Math.max(mv,Math.hypot(m[e][1]-m[q][1],m[e][2]-m[q][2]));e++}if(m[Math.min(e,m.length-1)][0]-m[q][0]<14)break;if(hi-lo<(B.length>50?5:16)&&mv<30){l=q;break}}
+ if(l===m.length-1)warn.push('The recording stopped before a clear landing, so the end point may be early.');
+ const z=m[l],zh=med(m.slice(l,l+20).map(q=>q[3])),t0=m[f.e][0]-60,t1=z[0]+10;m=m.filter(q=>q[0]>=t0&&q[0]<=t1).map(q=>[+(q[0]-Math.max(0,t0)).toFixed(2),+(q[1]-z[1]).toFixed(1),+(q[2]-z[2]).toFixed(1),+(q[3]-zh).toFixed(1)]);
+ return{P:m,warn}}
+return{load,find,stats,sample,fall,phone}})();
+
+//END
+</script>
+
+<script>{
+// ==== the logbook: same key and shape as always ====
+const $=i=>document.getElementById(i),K='canopy-route-log-1';
+let S={ft:true,cur:0,jumps:[]};
+try{const o=JSON.parse(localStorage.getItem(K));if(o?.jumps)S=o}catch{}
+const smp=()=>{const P=Eng.sample(),a=Eng.find(P);return{id:'sample',name:'Sample jump (simulated)',note:'',P,a,m:{...a}}};
+if(!S.jumps.some(j=>j.id==='sample'))S.jumps.push(smp());
+if(!S.jumps[S.cur])S.cur=0;
+const J=()=>S.jumps[S.cur];
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch{const t='This browser is not saving jumps, or its storage is full. They will be lost when you close the page.';if($('sv').textContent!==t){$('sv').textContent=t;$('sv').classList.add('stop-t');say(t,1)}}};
+// this page's own small settings, in a key of their own
+const O={spd:4,snd:1,cam:'all',d3:1,hint:0,warn:{}};
+try{Object.assign(O,JSON.parse(localStorage.getItem('scrop-logger')))}catch{}
+const keep=()=>{try{localStorage.setItem('scrop-logger',JSON.stringify(O))}catch{}};
+
+// ==== words and numbers ====
+const N=n=>Math.round(n).toLocaleString('en-US'),hu=()=>S.ft?'ft':'m',U=()=>S.ft?3.28084:1,
+ H=m=>N(m*U())+' '+hu(),
+ D=m=>S.ft?(m>800?(m/1609.344).toFixed(2)+' mi':N(m*3.28084)+' ft'):(m>=1000?(m/1000).toFixed(2)+' km':N(m)+' m'),
+ V=v=>S.ft?N(v*2.23694)+' mph':N(v*3.6)+' km/h',
+ T=s=>s<60?s.toFixed(1)+'\u00a0s':Math.floor(s/60)+' min '+String(Math.round(s%60)).padStart(2,'0')+' s',
+ C=d=>['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(d/45)%8];
+const lim=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,u)=>a+(b-a)*u,put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+const INK='#f4ede3',SOFT='#bfb2a9',SAND='#e6c48f',SKY='#86b9dc',LINE='#3d3334',EDGE='#8d7d7a',BG='#0e0b0c',DARK='#171011',MAROON='#a92a4b';
+const DISP='"Sofia Sans Extra Condensed","Arial Narrow",sans-serif',TEXT='"Sofia Sans",system-ui,sans-serif';
+const PH=['In the aircraft','Freefall','Under canopy','Landed'];
+
+// ==== the jump, worked out once per change ====
+let at=.62,run=0,G=null,view='';
+function prep(){
+ const{P,m}=J(),n=P.length,v=Eng.fall(P),gs=[],hd=[];let last=0;
+ for(let i=0;i<n;i++){
+  const a=Math.max(0,i-3),b=Math.min(n-1,i+3),dx=P[b][1]-P[a][1],dy=P[b][2]-P[a][2],r=Math.hypot(dx,dy);
+  gs.push(r/(P[b][0]-P[a][0]||1));
+  if(r>2){let h=Math.atan2(dx,dy);while(h-last>Math.PI)h-=2*Math.PI;while(h-last<-Math.PI)h+=2*Math.PI;last=h}
+  hd.push(last)}
+ const a=Math.max(0,P[m.e][0]-25),b=P[m.l][0],i0=Math.max(0,P.findIndex(p=>p[0]>=a)),iA=Math.max(0,P.findIndex(p=>p[0]>=P[m.e][0]-15));
+ const thin=(f,t,k)=>{const o=[],s=Math.max(1,Math.floor((t-f)/k));for(let i=f;i<t;i+=s)o.push(i);o.push(t);return o};
+ const box=L=>{const X=L.map(i=>P[i][1]),Y=L.map(i=>P[i][2]),Z=L.map(i=>P[i][3]),x0=Math.min(...X,0),x1=Math.max(...X,0),y0=Math.min(...Y,0),y1=Math.max(...Y,0);
+  return{pts:L.map(i=>P[i]),c:[(x0+x1)/2,(y0+y1)/2,Math.max(...Z)/2],r:Math.max(150,Math.hypot(x1-x0,y1-y0)/2*1.12)}};
+ // look across the line from exit to landing, a little from behind
+ const br=Math.atan2(P[m.l][1]-P[m.e][1],P[m.l][2]-P[m.e][2]);
+ G={v,gs,hd,a,b,i0,tE:P[m.e][0],tD:P[m.d][0],tL:b,
+  air:thin(i0,m.e,60),ff:thin(m.e,m.d,220),cp:thin(m.d,m.l,420),wall:thin(m.d,m.l,64),
+  all:box(thin(iA,m.l,110)),can:box(thin(m.d,m.l,90)),br,top:P[m.e][3]*1.12}}
+const idx=t=>{const{P}=J();let a=0,b=P.length-1;while(a<b){const c=(a+b)>>1;P[c][0]>=t?b=c:a=c+1}return a};
+// where the jumper is at the scrubber, between two readings
+function now(){
+ const{P}=J(),t=mix(G.a,G.b,at),i=idx(t),j=Math.max(0,i-1),u=P[i][0]>P[j][0]?lim((t-P[j][0])/(P[i][0]-P[j][0]),0,1):1,q=k=>mix(P[j][k],P[i][k],u),w=A=>mix(A[j],A[i],u);
+ return{t,i,x:q(1),y:q(2),h:q(3),v:w(G.v),gs:w(G.gs),hd:w(G.hd),ph:t<G.tE?0:t<G.tD?1:t<G.tL-.01?2:3}}
+const seek=t=>{at=lim((t-G.a)/(G.b-G.a||1),0,1);fresh=1;need()};
+const land=n=>{const L=J().P[J().m.l];return Math.hypot(n.x-L[1],n.y-L[2])};
+
+// ==== canvases ====
+const fit=(cv)=>{const r=Math.min(2,devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight,c=cv.getContext('2d');if(!w||!h)return null;if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);return{c,w,h}};
+
+// ==== camera ====
+const REST={yaw:0,pit:.42};
+const cam={x:0,y:0,z:0,yaw:0,pit:.42,S:.1,pr:1,cx:0,cy:0,set:0},me_={yaw:0,pit:.42,fy:.5,z:1,px:0,py:0};
+let dial=null,fresh=1,spin=0,grip=0,moving=0,area=null,tour=0;
+const wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+const rest=()=>{REST.yaw=G.br-Math.PI/2+.62};
+function home(){rest();me_.yaw=REST.yaw;me_.pit=REST.pit;me_.fy=.5;me_.z=1;me_.px=me_.py=0;spin=0;$('rv').hidden=true;need()}
+const touched=()=>{$('rv').hidden=false;if(!O.hint){O.hint=1;keep();$('hint').hidden=true}};
+// the free part of the picture, next to or above the instruments
+let hudW=0,hudH=0;
+function room(w,h){const u=$('hud'),hw=hudW=u.offsetWidth+30,hh=hudH=u.offsetHeight+18,A=[14,O.d3?66:84,w-14,h-hh],B=[hw,58,w-14,h-14];return(A[2]-A[0])*(A[3]-A[1])>(B[2]-B[0])*(B[3]-B[1])?A:B}
+function aim(n,w,h,dt){
+ const R=area=room(w,h),bw=R[2]-R[0]-(w>700?170:76),bh=R[3]-R[1]-34,F=1.35*Math.max(w,h),fol=O.cam==='fol',B=O.cam==='can'?G.can:G.all,g={};
+ g.pit=O.d3?me_.pit:Math.PI/2;g.pr=O.d3?1:0;g.yaw=!O.d3?0:fol?n.hd+me_.fy:me_.yaw;
+ if(fol){
+  g.x=n.x;g.y=n.y;g.z=n.h;g.S=Math.min(bw,bh)/(n.ph===2||n.ph===3?300:420)*me_.z;
+  g.cx=(R[0]+R[2])/2+me_.px;g.cy=(R[1]+R[3])/2+me_.py}
+ else{
+  [g.x,g.y,g.z]=B.c;
+  // largest scale at which the whole route and its shadow stay inside the free area
+  const sY=Math.sin(g.yaw),cY=Math.cos(g.yaw),sP=Math.sin(g.pit),cP=Math.cos(g.pit),L=[];
+  for(const p of B.pts)for(const z of O.d3?[p[3],0]:[p[3]]){const x=p[1]-g.x,y=p[2]-g.y,q=z-g.z,v=x*sY+y*cY;L.push([x*cY-y*sY,v*sP+q*cP,v*cP-q*sP])}
+  const ext=s=>{const q=g.pr*s/F,b=[1e9,1e9,-1e9,-1e9];for(const p of L){const d=1+p[2]*q;if(d<.15)return null;const k=s/d,X=p[0]*k,Y=-p[1]*k;b[0]=Math.min(b[0],X);b[1]=Math.min(b[1],Y);b[2]=Math.max(b[2],X);b[3]=Math.max(b[3],Y)}return b};
+  let lo=1e-4,hi=8;for(let i=0;i<20;i++){const s=Math.sqrt(lo*hi),b=ext(s);b&&b[2]-b[0]<bw&&b[3]-b[1]<bh?lo=s:hi=s}
+  const b=ext(lo)||[0,0,0,0];
+  g.S=lo*me_.z;g.cx=(R[0]+R[2])/2-(b[0]+b[2])/2*me_.z+me_.px;g.cy=(R[1]+R[3])/2-(b[1]+b[3])/2*me_.z+me_.py-6}
+ // glide there. The jumper is held tighter than the rest in follow mode
+ const hop=!cam.set||UI.still,e=hop?1:1-Math.exp(-dt*(grip?18:tour?2.6:6)),e2=hop?1:fol?1-Math.exp(-dt*(run?16:8)):e;let d=0;
+ for(const k of['x','y','z']){const s=g[k]-cam[k];cam[k]+=s*e2;d+=Math.abs(s)*cam.S}
+ for(const k of['cx','cy']){const s=g[k]-cam[k];cam[k]+=s*e;d+=Math.abs(s)}
+ const y=wrap(g.yaw-cam.yaw),ey=fol&&run&&!grip?1-Math.exp(-dt*2.5):e;cam.yaw=wrap(cam.yaw+y*ey);cam.pit+=(g.pit-cam.pit)*e;cam.pr+=(g.pr-cam.pr)*e;
+ const s=Math.log(g.S/cam.S);cam.S*=Math.exp(s*e);cam.set=1;cam.F=F;
+ moving=d>.6||Math.abs(y)>.003||Math.abs(g.pit-cam.pit)>.003||Math.abs(s)>.003;if(!moving)tour=0}
+
+// ==== the picture ====
+const cap=$('map');let pick=[];
+function scene(n){
+ const f=fit(cap);if(!f)return;
+ const{c,w,h}=f,{P,m}=J(),L=P[m.l],only=O.cam==='can';
+ const sY=Math.sin(cam.yaw),cY=Math.cos(cam.yaw),sP=Math.sin(cam.pit),cP=Math.cos(cam.pit),q=cam.pr*cam.S/cam.F,near=q>1e-9?-.9/q:-1e15;
+ // world to camera (right, up, away) and camera to screen
+ const E=(x,y,z)=>{x-=cam.x;y-=cam.y;z-=cam.z;const v=x*sY+y*cY;return[x*cY-y*sY,v*sP+z*cP,v*cP-z*sP]};
+ const X=p=>{const k=cam.S/(1+p[2]*q);return[cam.cx+p[0]*k,cam.cy-p[1]*k]};
+ const at3=(x,y,z)=>{const p=E(x,y,z);return p[2]<near?null:X(p)};
+ const cut=(a,b)=>{const u=(near-a[2])/(b[2]-a[2]);return[mix(a[0],b[0],u),mix(a[1],b[1],u),near]};
+ const trace=A=>{let a=null,pen=0;for(const b of A){if(a&&!(a[2]<near&&b[2]<near)){const s=a[2]<near?cut(a,b):a,e=b[2]<near?cut(b,a):b;if(!pen||s!==a)c.moveTo(...X(s));c.lineTo(...X(e));pen=e===b}else pen=0;a=b}};
+ const poly=A=>{const o=[];A.forEach((b,i)=>{const a=A[(i+A.length-1)%A.length];if((a[2]<near)!==(b[2]<near))o.push(cut(a,b));if(b[2]>=near)o.push(b)});o.forEach((p,i)=>i?c.lineTo(...X(p)):c.moveTo(...X(p)));c.closePath()};
+ const ln=(A,col,wd,al=1,dash)=>{c.beginPath();trace(A);c.strokeStyle=col;c.lineWidth=wd;c.globalAlpha=al;c.setLineDash(dash||[]);c.stroke();c.globalAlpha=1;c.setLineDash([])};
+ c.lineJoin=c.lineCap='round';
+ const under=(x,y)=>x<hudW&&y>h-hudH,barW=$('td').offsetLeft+$('td').offsetWidth+14; // words stay clear of the instruments and keys
+
+ // ground: a round plotting table with a compass edge and a square grid measured from the landing point
+ const B=only?G.can:G.all,un=S.ft?304.8:250,cell=[1,2,5,10,20,50].map(k=>k*un).find(k=>B.r/k<=9)||un*100,rr=B.r+cell*.5,gx=B.c[0],gy=B.c[1],ring=(r,k,x=gx,y=gy)=>Array.from({length:k+1},(_,i)=>E(x+r*Math.sin(i/k*2*Math.PI),y+r*Math.cos(i/k*2*Math.PI),0));
+ c.beginPath();poly(ring(rr,72));c.fillStyle='#191314';c.fill();
+ c.beginPath();
+ for(const ax of[0,1]){const o=ax?gy-L[2]:gx-L[1],k0=Math.ceil((o-rr)/cell),k1=Math.floor((o+rr)/cell);
+  for(let k=k0;k<=k1;k++){const p=(ax?L[2]:L[1])+k*cell,d=p-(ax?gy:gx),s=Math.sqrt(Math.max(0,rr*rr-d*d));trace(ax?[E(gx-s,p,0),E(gx+s,p,0)]:[E(p,gy-s,0),E(p,gy+s,0)])}}
+ c.strokeStyle='#4b4041';c.lineWidth=1;c.stroke();
+ ln(ring(rr,72),EDGE,1.5,.9);
+ c.beginPath();for(let i=0;i<36;i++){const a=i*Math.PI/18,k=i%9?1.025:1.06;trace([E(gx+rr*Math.sin(a),gy+rr*Math.cos(a),0),E(gx+rr*k*Math.sin(a),gy+rr*k*Math.cos(a),0)])}c.strokeStyle=EDGE;c.lineWidth=1.5;c.stroke();
+ c.textAlign='center';c.textBaseline='middle';
+ for(const[t,a]of[['N',0],['E',1],['S',2],['W',3]]){const p=at3(gx+rr*1.12*Math.sin(a*Math.PI/2),gy+rr*1.12*Math.cos(a*Math.PI/2),0);if(p&&!under(...p)){c.font='800 '+(a?20:28)+'px '+DISP;c.fillStyle=a?SOFT:INK;c.fillText(t,...p)}}
+
+ const w3=(L,z)=>L.map(i=>E(P[i][1],P[i][2],z===0?0:P[i][3])),upto=L=>{const o=L.filter(i=>P[i][0]<=n.t);return o},here=E(n.x,n.y,n.h);
+ // shadow of the route on the ground
+ const k3=lim(cam.pr*1.4,0,1);
+ if(k3>.05){if(!only)ln(w3([...G.air,...G.ff],0),'#000',3,.5*k3);ln(w3(G.cp,0),'#000',5,.65*k3)}
+ // landing point
+ const lr=13/cam.S;ln(ring(lr,28,L[1],L[2]),INK,2.5);ln(ring(lr*.35,14,L[1],L[2]),INK,2.5);
+ // height posts at exit and deployment, ruled every 1,000 ft or 500 m
+ const post=(p,col)=>{if(k3<.05)return;ln([E(p[1],p[2],0),E(p[1],p[2],p[3])],col,1.5,.75*k3);const s=S.ft?304.8:500;for(let z=s,i=1;z<p[3];z+=s,i++){const o=at3(p[1],p[2],z);if(!o)continue;const r=i%5?4:8;c.globalAlpha=.85*k3;c.beginPath();c.moveTo(o[0]-r,o[1]);c.lineTo(o[0]+r,o[1]);c.strokeStyle=col;c.lineWidth=1.5;c.stroke();c.globalAlpha=1}};
+ if(!only)post(P[m.e],SAND);
+ // canopy: a wall down to the ground, lit by how it faces you
+ if(k3>.05){const W=[];for(let i=1;i<G.wall.length;i++){const a=P[G.wall[i-1]],b=P[G.wall[i]],A=E(a[1],a[2],a[3]),Q=E(b[1],b[2],b[3]);W.push({z:A[2]+Q[2],a,b,f:Math.abs(Q[0]-A[0])/(Math.hypot(b[1]-a[1],b[2]-a[2])||1)})}
+  W.sort((a,b)=>b.z-a.z);
+  const wk=O.cam==='fol'?.6:1; // thinner close to the camera, so it never hides the jumper
+  for(const o of W){const k3=wk*lim(cam.pr*1.4,0,1)*lim((o.z/2*q+.6)/.5,0,1);if(!k3)continue;c.beginPath();poly([E(o.a[1],o.a[2],o.a[3]),E(o.b[1],o.b[2],o.b[3]),E(o.b[1],o.b[2],0),E(o.a[1],o.a[2],0)]);c.fillStyle=SKY;c.globalAlpha=(.05+.13*o.f)*k3;c.fill();c.beginPath();trace([E(o.b[1],o.b[2],o.b[3]),E(o.b[1],o.b[2],0)]);c.strokeStyle=SKY;c.lineWidth=1;c.globalAlpha=.2*k3;c.stroke()}c.globalAlpha=1}
+ post(P[m.d],SKY);
+ // the route: dim where it is still to come, bright where it has been flown
+ const dimff=only?.25:.5;
+ ln(w3(G.air),SOFT,2.5,only?.2:.55,[2,7]);ln(w3(G.ff),SAND,3,dimff);ln(w3(G.cp),SKY,3.5,.6);
+ if(n.ph===0)ln([...w3(upto(G.air)),here],SOFT,3,1,[2,7]);else ln(w3(G.air),SOFT,3,only?.3:1,[2,7]);
+ if(n.ph>=1){ln(n.ph===1?[...w3(upto(G.ff)),here]:w3(G.ff),SAND,5,only?.4:1);
+  // freefall beads: one each second, or each 5 s when they would touch
+  const pxs=54*cam.S/(1+E(P[m.e][1],P[m.e][2],P[m.e][3])[2]*q),st=pxs>9?1:pxs*5>9?5:10;c.fillStyle=BG;c.globalAlpha=only?.4:1;for(let t=G.tE+st;t<Math.min(n.t,G.tD);t+=st){const p=P[idx(t)],o=at3(p[1],p[2],p[3]);if(o){c.beginPath();c.arc(o[0],o[1],1.7,0,7);c.fill()}}c.globalAlpha=1}
+ if(n.ph>=2)ln(n.ph===2?[...w3(upto(G.cp)),here]:w3(G.cp),SKY,6);
+
+ // names and heights, each only where there is room
+ const used=[];
+ const mark=(p,t,big,col)=>{const o=at3(p[1],p[2],p[3]);if(!o||o[0]<0||o[0]>w||o[1]<0||o[1]>h)return;c.beginPath();c.arc(o[0],o[1],big?5.5:3.2,0,7);c.fillStyle=big?INK:col;c.strokeStyle=BG;c.lineWidth=2;c.fill();c.stroke();
+  c.font=(big?'700 16px ':'600 14px ')+TEXT;const W=c.measureText(t).width;let x=o[0]+12,y=o[1]-(big?10:0);if(x+W>w-6)x=o[0]-12-W;x=Math.max(6,x);y=lim(y,14,h-12);if(under(x,y+8))return;if(x<barW&&y<72){if(o[1]<62)return;y=72}
+  for(const u of used)if(Math.abs(u[1]-y)<18&&x<u[0]+u[2]+4&&u[0]<x+W+4)return;used.push([x,y,W]);c.textAlign='left';c.lineWidth=5;c.strokeStyle=BG;c.strokeText(t,x,y);c.fillStyle=big?INK:SOFT;c.fillText(t,x,y)};
+ const me=at3(n.x,n.y,n.h);
+ {const o=at3(L[1],L[2],0);if(o&&o[1]>0&&o[1]<h&&o[0]>0&&o[0]<w&&!under(o[0]-20,o[1]+30)){c.font='700 16px '+TEXT;const W=c.measureText('Landing').width,y=Math.min(h-12,o[1]+Math.max(8,13*sP)+13),x=o[0]-W/2;used.push([x,y,W]);c.textAlign='left';c.lineWidth=5;c.strokeStyle=BG;c.strokeText('Landing',x,y);c.fillStyle=INK;c.fillText('Landing',x,y)}}
+ if(me)used.push([me[0]-20,me[1]-14,40]);
+ mark(P[m.d],'Deployment',1);if(!only)mark(P[m.e],'Exit',1);
+ for(const g of gates()){let i=m.d;while(i<m.l&&P[i][3]>g)i++;mark(P[i],H(g),0,SKY)}
+ if(!only){const s=S.ft?609.6:500;for(let z=Math.floor(P[m.e][3]/s)*s;z>P[m.d][3]*1.1;z-=s){let i=m.e;while(i<m.d&&P[i][3]>z)i++;mark(P[i],H(z),0,SAND)}}
+
+ // jumper: line to the ground, shadow and a small figure for what is happening
+ ln([here,E(n.x,n.y,0)],INK,1.5,.8*k3,[3,5]);
+ const sh=7/cam.S;c.beginPath();poly(ring(sh,18,n.x,n.y));c.fillStyle='#000';c.globalAlpha=.8*k3;c.fill();c.strokeStyle=INK;c.lineWidth=1.2;c.stroke();c.globalAlpha=1;
+ const off=!me||me[0]<4||me[1]<4||me[0]>w-4||me[1]>h-4;
+ if(!off)figure(c,n,E,X,near,(O.cam==='fol'?44:mix(15,24,k3))*(w>700?1.25:1)*(1+here[2]*q)/cam.S);
+ else{const o=me&&here[2]>=near?me:[w/2+here[0]*1e4,h/2-here[1]*1e4],x=lim(o[0],area[0]+14,w-20),y=lim(o[1],area[1]+10,area[3]-14),a=Math.atan2(o[1]-y,o[0]-x);c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(14,0);c.lineTo(-8,-10);c.lineTo(-8,10);c.closePath();c.fillStyle=MAROON;c.strokeStyle=INK;c.lineWidth=2;c.fill();c.stroke();c.restore()}
+
+ // size of a grid square
+ const low=at3(n.x,n.y,0);
+ if(O.cam!=='fol'||low&&low[1]<h){c.font='600 14px '+TEXT;c.textAlign='right';const gt='Squares: '+(S.ft?N(cell*3.28084)+' ft':N(cell)+' m'),gy2=w>700?h-18:area[3]+2;c.lineWidth=4;c.strokeStyle=BG;c.strokeText(gt,w-12,gy2);c.fillStyle=SOFT;c.fillText(gt,w-12,gy2)}
+ pick=[...G.air,...G.ff,...G.cp].filter(i=>!only||i>=m.d).map(i=>{const o=at3(P[i][1],P[i][2],P[i][3]);return o&&[o[0],o[1],P[i][0]]}).filter(Boolean);
+ $('nose').setAttribute('transform',`scale(1 ${Math.max(.6,sP).toFixed(2)}) rotate(${(-cam.yaw*180/Math.PI).toFixed(1)})`)}
+
+// aircraft, falling jumper or open canopy, drawn in 3D and turned to the heading. r is its size in meters
+function figure(c,n,E,X,near,r){
+ const s=Math.sin(n.hd),o=Math.cos(n.hd),L=(f,g,u)=>{const p=E(n.x+(f*s+g*o)*r,n.y+(f*o-g*s)*r,n.h+u*r);return X([p[0],p[1],Math.max(p[2],near)])};
+ const path=A=>{c.beginPath();A.forEach(l=>l.forEach((p,i)=>i?c.lineTo(...L(...p)):c.moveTo(...L(...p))))};
+ const both=(A,wd,col=INK)=>{path(A);c.strokeStyle=BG;c.lineWidth=wd+4;c.stroke();c.strokeStyle=col;c.lineWidth=wd;c.stroke()};
+ if(n.ph===0)return both([[[-1.1,0,0],[1,0,0]],[[.2,-1.25,.12],[.2,1.25,.12]],[[-1.05,-.45,.05],[-1.05,.45,.05]],[[-1.05,0,0],[-1.2,0,.45]]],4);
+ if(n.ph===1){both([[[-.35,0,0],[.35,0,0]],[[.28,-.1,0],[.3,-.5,.05],[.66,-.56,.16]],[[.28,.1,0],[.3,.5,.05],[.66,.56,.16]],[[-.35,-.08,0],[-.62,-.3,0],[-.95,-.32,.24]],[[-.35,.08,0],[-.62,.3,0],[-.95,.32,.24]]],4);
+  const p=L(.62,0,.02);c.beginPath();c.arc(p[0],p[1],4.5,0,7);c.fillStyle=MAROON;c.strokeStyle=INK;c.lineWidth=2;c.fill();c.stroke();return}
+ const k=n.ph===3?0:lim((n.t-G.tD)/2.2,.12,1);
+ if(k){const up=1.75*Math.min(1,k*1.6),a=[],b=[];for(let i=0;i<=8;i++){const g=(i/4-1)*1.15*k,u=up-.34*(i/4-1)**2*k;a.push([.42*k,g,u-.05]);b.push([-.42*k,g,u])}
+  path([a.concat([...b].reverse())]);c.closePath();c.fillStyle=MAROON;c.fill();c.strokeStyle=INK;c.lineWidth=1.8;c.stroke();
+  path(a.map((p,i)=>[p,b[i]]).slice(1,-1));c.lineWidth=.8;c.globalAlpha=.75;c.stroke();
+  path([0,2,6,8].flatMap(i=>[[a[i],[0,0,.25]],[b[i],[0,0,.25]]]));c.lineWidth=1;c.globalAlpha=.6;c.stroke();c.globalAlpha=1}
+ both([[[0,0,.25],[0,0,-.22]]],4.5);const p=L(0,0,.36);c.beginPath();c.arc(p[0],p[1],3.6,0,7);c.fillStyle=INK;c.strokeStyle=BG;c.lineWidth=2;c.stroke();c.fill()}
+
+// ==== height tape: drag it to scrub by height ====
+const tp={h:0,p:26};
+const tY=z=>mix(tp.h-tp.p,tp.p,lim(z/G.top,0,1));
+function tape(){
+ const f=fit($('tcv'));if(!f)return;const{c,w,h}=f,{P,m}=J(),u=U(),big=w>110;tp.h=h;
+ const yE=tY(P[m.e][3]),yD=tY(P[m.d][3]),y0=tY(0),bw=big?14:9;
+ c.fillStyle=SAND;c.fillRect(0,yE,bw,yD-yE);c.fillStyle=SKY;c.fillRect(0,yD,bw,y0-yD);c.fillStyle=EDGE;for(let y=yE-3;y>tp.p;y-=7)c.fillRect(0,y-3,bw,3);
+ // keys at exit, deployment and landing, moved apart when they would touch
+ const Y={e:yE,d:yD,l:y0};for(const k in Y)Y[k]=lim(Y[k]-22,1,h-47);if(Y.d>Y.l-47)Y.d=Y.l-47;if(Y.e>Y.d-47)Y.e=Y.d-47;
+ for(const b of $('tape').querySelectorAll('button')){b.style.transform=`translateY(${Math.max(0,Y[b.dataset.m]).toFixed(1)}px)`;if(b.children[0])put(b.children[0],N(P[m[b.dataset.m]][3]*u))}
+ const free=y=>Object.values(Y).every(k=>y<k-9||y>k+54);
+ let st=S.ft?1000:500;while((y0-tp.p)/(G.top*u/st)<26)st*=2;
+ c.strokeStyle=INK;c.fillStyle=INK;c.font='800 '+(big?25:21)+'px '+DISP;c.textAlign='right';c.textBaseline='middle';
+ for(let z=0,i=0;z<=G.top*u;z+=st/5,i++){const y=Math.round(tY(z/u))+.5,M=i%5===0;c.globalAlpha=M?1:.45;c.lineWidth=M?2:1;c.beginPath();c.moveTo(bw+3,y);c.lineTo(bw+(M?17:10),y);c.stroke();if(M&&free(y))c.fillText(N(z),w-8,y+1)}
+ c.globalAlpha=1}
+const byHeight=y=>{const{P,m}=J(),yE=tY(P[m.e][3]);if(y<yE)return G.tE-(G.tE-G.a)*lim((yE-y)/(yE-tp.p),0,1);if(y>=tp.h-tp.p)return G.tL;const z=(tp.h-tp.p-y)/(tp.h-2*tp.p)*G.top;let i=m.e;while(i<m.l&&P[i][3]>z)i++;const a=P[Math.max(m.e,i-1)],b=P[i];return a[3]>b[3]?mix(a[0],b[0],lim((a[3]-z)/(a[3]-b[3]),0,1)):b[0]};
+
+// ==== time line: height over time, drag it to scrub by time ====
+let lx=x=>0;
+function line(n){
+ const f=fit($('prof'));if(!f)return;const{c,w,h}=f,{P}=J(),p=10,X=t=>p+(t-G.a)/(G.b-G.a)*(w-2*p),Y=z=>h-20-Math.max(0,z)/G.top*(h-28);lx=x=>mix(G.a,G.b,lim((x-p)/(w-2*p),0,1));
+ const part=(L,col,wide)=>{const go=(I,extra)=>{c.beginPath();I.forEach((i,k)=>k?c.lineTo(X(P[i][0]),Y(P[i][3])):c.moveTo(X(P[i][0]),Y(P[i][3])));if(extra)c.lineTo(X(n.t),Y(n.h))};
+  const past=L.filter(i=>P[i][0]<=n.t),all=past.length===L.length;
+  if(wide){go(L);c.lineTo(X(P[L[L.length-1]][0]),Y(0));c.lineTo(X(P[L[0]][0]),Y(0));c.fillStyle=col;c.globalAlpha=.14;c.fill();
+   if(past.length){go(past,!all);const e=all?P[L[L.length-1]][0]:n.t;c.lineTo(X(e),Y(0));c.lineTo(X(P[L[0]][0]),Y(0));c.globalAlpha=.3;c.fill()}}
+  c.strokeStyle=col;c.lineJoin='round';go(L);c.globalAlpha=.55;c.lineWidth=2;c.stroke();if(past.length){go(past,!all);c.globalAlpha=1;c.lineWidth=3.5;c.stroke()}c.globalAlpha=1};
+ part(G.air,SOFT);part(G.ff,SAND,1);part(G.cp,SKY,1);
+ // seconds and minutes counted from exit
+ c.strokeStyle=EDGE;c.fillStyle=SOFT;c.lineWidth=1;c.font='600 14px '+TEXT;c.textBaseline='alphabetic';c.textAlign='center';const px=(w-2*p)/(G.b-G.a),st=[10,30,60].find(s=>s*px>7)||300,lb=[60,120,300,600].find(s=>s*px>58)||1800;
+ for(let t=G.tE;t<=G.b;t+=st){const s=Math.round(t-G.tE),M=s%60===0;c.beginPath();c.moveTo(X(t),h-18);c.lineTo(X(t),h-(M?11:14));c.stroke();if(s&&s%lb===0&&X(t)<w-26)c.fillText(s/60+' min',X(t),h-3)}
+ for(const t of[G.tE,G.tD]){c.strokeStyle=INK;c.lineWidth=1.5;c.beginPath();c.moveTo(X(t),6);c.lineTo(X(t),h-18);c.globalAlpha=.6;c.stroke();c.globalAlpha=1}
+ const x=X(n.t);c.fillStyle=INK;c.fillRect(x-1.5,0,3,h-16);c.beginPath();c.moveTo(x-9,0);c.lineTo(x+9,0);c.lineTo(x+9,9);c.lineTo(x,17);c.lineTo(x-9,9);c.closePath();c.fill();c.fillStyle='#8c1d3a';c.fillRect(x-1.5,3,3,9)}
+
+// ==== instruments follow the scrubber ====
+function face(){
+ const e=J().P[J().m.e][3]*U()*1.03,few=innerWidth<860,st=S.ft?(e<=(few?8000:15000)?1000:e<=(few?20000:30000)?2000:5000):(e<=2500?500:1000),dep=J().P[J().m.d][3]*U();
+ dial=UI.dial($('alt'),{max:Math.ceil(e/st)*st,step:st,label:'replay',unit:'1,000 '+hu(),zones:[[0,dep,SKY],[dep,J().P[J().m.e][3]*U(),SAND]],value:now().h*U()});
+ // the kit prints these two too small for a dial of this size. css sets their size
+ const[a,b]=$('alt').querySelectorAll('text[font-size="12"]');b.setAttribute('y',78);b.style.fill=INK;a.setAttribute('class','un');a.setAttribute('y',142)}
+// wide screens show the four main readings above the picture, phones show them first in Details
+const wide=matchMedia('(min-width:860px)'),seat=()=>{$(wide.matches?'vj':'dkey').prepend($('key'));if(G)face()};
+wide.addEventListener('change',seat);seat();
+function gauges(n){
+ const h=Math.max(0,n.h),e=$('ph');dial?.set(h*U(),!!run||!!grip);
+ e.className=n.ph===1?'f':n.ph===2?'c':'';put(e.lastChild,PH[n.ph]);put($('rh'),H(h));put($('rv1'),V(Math.max(0,n.v)));put($('rv2'),V(n.gs));put($('rv3'),D(land(n)));
+ put($('lug'),N(h*U()));$('lug').style.transform=`translateY(${tY(h).toFixed(1)}px)`;
+ const s=$('scrub');s.value=Math.round(at*1000);s.setAttribute('aria-valuetext',`${PH[n.ph]}: ${H(h)}, falling ${V(Math.max(0,n.v))}, over the ground ${V(n.gs)}, ${D(land(n))} from landing`)}
+
+// ==== one loop for playback, camera and drawing. It sleeps when nothing changes ====
+let raf=0,lastF=0,dog=0;
+const need=()=>{if(!raf&&G)raf=requestAnimationFrame(frame)};
+function frame(t){
+ raf=0;const dt=lastF?Math.min(.1,(t-lastF)/1000):.016;lastF=t;
+ if(view!=='jump'||!cap.clientWidth){lastF=0;return}
+ if(run){const was=mix(G.a,G.b,at);at=Math.min(1,at+dt*O.spd/(G.b-G.a||1));const is=mix(G.a,G.b,at),past=x=>was<x&&is>=x;fresh=1;
+  if(past(G.tE)){O.snd&&UI.sfx('drop');glow('e')}if(past(G.tD)){O.snd&&UI.sfx('open');glow('d')}if(at>=1){UI.sfx('latch');glow('l');stop()}}
+ if(spin&&!grip){const f=O.cam==='fol'?'fy':'yaw';me_[f]=wrap(me_[f]+spin*dt);spin*=Math.exp(-dt*4);if(Math.abs(spin)<.02)spin=0}
+ const n=now();if(run)UI.wind(O.snd&&n.ph?lim(n.v/58,0,1)**1.15:0);
+ aim(n,cap.clientWidth,cap.clientHeight,dt);scene(n);
+ if(fresh){line(n);gauges(n);fresh=0}
+ if(run||moving||spin||grip)need();else lastF=0}
+const glow=k=>UI.bump(document.querySelector(`#tape [data-m=${k}]`));
+const face_=()=>{$('pl').innerHTML=run?'<svg width="16" height="20" aria-hidden="true"><path d="M1 1h5v18H1zM10 1h5v18h-5z" fill="currentColor"/></svg>Pause':'<svg width="17" height="20" aria-hidden="true"><path d="M1 0l16 10L1 20z" fill="currentColor"/></svg>Play'};
+function stop(){if(!run)return;run=0;clearInterval(dog);UI.wind(0);face_()}
+function play(){if(run)return stop();if(at>=1)at=0;run=1;lastF=0;face_();need();
+ // if the frames stop coming (page or app tab hidden), stop playback and the wind too
+ let seen=performance.now();clearInterval(dog);dog=setInterval(()=>{const x=performance.now();if(lastF&&x-lastF>600||!lastF&&x-seen>1200)stop()},300)}
+$('pl').onclick=play;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();else need()});addEventListener('pagehide',stop);
+
+// ==== scrubbing ====
+const scrub=t=>{stop();const a=mix(G.a,G.b,at),z0=J().P[idx(a)][3]*U(),z1=J().P[idx(t)][3]*U(),st=S.ft?1000:250;
+ const hop=[G.tE,G.tD].some(x=>(a-x)*(t-x)<0);if(hop)UI.sfx('latch');else if(Math.floor(z0/st)!==Math.floor(z1/st))UI.sfx('detent');seek(t)};
+const drag=(el,fn)=>{let id=null,x0=0,y0=0,on=0;
+ el.addEventListener('pointerdown',e=>{if(e.button)return;id=e.pointerId;x0=e.clientX;y0=e.clientY;on=0;if(!e.target.closest('button')){on=1;el.setPointerCapture(id);grip++;fn(e)}});
+ el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;if(!on&&Math.hypot(e.clientX-x0,e.clientY-y0)>6){on=1;el.setPointerCapture(id);grip++}if(on)fn(e)});
+ const end=e=>{if(e.pointerId!==id)return;id=null;if(on)grip--;on=0;need()};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)};
+drag($('tape'),e=>scrub(byHeight(e.clientY-$('tape').getBoundingClientRect().top)));
+drag($('prof'),e=>scrub(lx(e.clientX-$('prof').getBoundingClientRect().left)));
+$('scrub').oninput=e=>{stop();at=e.target.value/1000;fresh=1;need()};
+$('tape').onclick=e=>{const k=e.target.closest('button')?.dataset.m;if(k){stop();seek({e:G.tE,d:G.tD,l:G.tL}[k])}};
+const hopTo=d=>{const t=mix(G.a,G.b,at),L=[G.a,G.tE,G.tD,G.tL];stop();seek(d>0?L.find(x=>x>t+.05)??G.tL:[...L].reverse().find(x=>x<t-.05)??G.a)};
+$('pv').onclick=()=>hopTo(-1);$('nx').onclick=()=>hopTo(1);
+addEventListener('keydown',e=>{if(view!=='jump'||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('button,input,textarea,summary,dialog,#map'))return;
+ if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();scrub(mix(G.a,G.b,at)+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?5:1))}});
+
+// ==== turning, pinching and tapping the picture ====
+const fing=new Map();let tap=null;
+const turn=(dx,dy)=>{if(O.d3){me_[O.cam==='fol'?'fy':'yaw']=wrap(me_[O.cam==='fol'?'fy':'yaw']+dx*.0075);me_.pit=lim(me_.pit+dy*.006,.06,1.5)}else{me_.px+=dx;me_.py+=dy}touched();need()};
+const zoom=(k,x,y)=>{const z=lim(me_.z*k,.4,12);k=z/me_.z;me_.z=z;if(O.cam!=='fol'&&area){const cx=(area[0]+area[2])/2,cy=(area[1]+area[3])/2;me_.px=x-cx-(x-cx-me_.px)*k;me_.py=y-cy-(y-cy-me_.py)*k}touched();need()};
+cap.onpointerdown=e=>{if(e.button)return;cap.setPointerCapture(e.pointerId);if(!fing.size)grip++;fing.set(e.pointerId,[e.offsetX,e.offsetY,e.timeStamp]);spin=0;tap=fing.size===1?[e.offsetX,e.offsetY,e.timeStamp]:null;need()};
+cap.onpointermove=e=>{const o=fing.get(e.pointerId);if(!o)return;const x=e.offsetX,y=e.offsetY;if(tap&&Math.hypot(x-tap[0],y-tap[1])>7)tap=null;
+ if(fing.size===1){if(!tap){turn(x-o[0],y-o[1]);const d=Math.max(8,e.timeStamp-o[2]);spin=O.d3?lim((x-o[0])*.0075/d*1000,-6,6):0}else return}
+ else if(fing.size===2){const q=[...fing].find(([k])=>k!==e.pointerId)[1],a=Math.hypot(o[0]-q[0],o[1]-q[1])||1,b=Math.hypot(x-q[0],y-q[1]);me_.px+=(x-o[0])/2;me_.py+=(y-o[1])/2;zoom(b/a,(x+q[0])/2,(y+q[1])/2)}
+ fing.set(e.pointerId,[x,y,e.timeStamp])};
+cap.onpointerup=cap.onpointercancel=e=>{const o=fing.get(e.pointerId);if(!o)return;fing.delete(e.pointerId);if(!fing.size)grip--;if(e.timeStamp-o[2]>90||UI.still)spin=0;
+ if(tap&&e.type==='pointerup'&&e.timeStamp-tap[2]<500){let b=null,d=30;for(const p of pick){const r=Math.hypot(p[0]-tap[0],p[1]-tap[1]);if(r<d){d=r;b=p}}if(b){stop();UI.sfx('tick');seek(b[2])}}tap=null;need()};
+cap.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0014),e.offsetX,e.offsetY)},{passive:false});
+cap.onkeydown=e=>{const k={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];if(k){e.preventDefault();turn(...k)}else if(e.key==='+'||e.key==='=')zoom(1.2,cap.clientWidth/2,cap.clientHeight/2);else if(e.key==='-')zoom(1/1.2,cap.clientWidth/2,cap.clientHeight/2);else if(e.key===' '){e.preventDefault();play()}};
+$('rv').onclick=home;
+
+const keys=()=>{put($('hint'),O.d3?'Drag to turn':'Drag to move');for(const k of['all','can','fol'])$(k).setAttribute('aria-pressed',O.cam===k);$('td').setAttribute('aria-pressed',!!O.d3);$('snd').setAttribute('aria-pressed',!!O.snd);$('snd').querySelector('.on').style.display=O.snd?'':'none';$('snd').querySelector('.off').style.display=O.snd?'none':'';for(const b of $('spd').children)if(b.dataset.s)b.setAttribute('aria-pressed',+b.dataset.s===O.spd)};
+for(const k of['all','can','fol'])$(k).onclick=()=>{O.cam=k;keep();keys();home()};
+$('td').onclick=()=>{O.d3=O.d3?0:1;keep();keys();home()};
+$('snd').onclick=()=>{O.snd=O.snd?0:1;keep();keys();if(!O.snd)UI.wind(0)};
+$('spd').onclick=e=>{const b=e.target.closest('button');if(b){O.spd=+b.dataset.s;keep();keys()}};
+
+// ==== details ====
+const gates=()=>{const{P,m}=J();return(S.ft?[3000,2000,1000,600,300].map(n=>n/3.28084):[900,600,300,200,100]).filter(z=>z<P[m.d][3])};
+const jumpTo=t=>{show('jump');seek(t)};
+function details(){
+ const j=J(),{P,m}=j,s=Eng.stats(P,m);
+ let iv=m.e,ifa=m.d,fr=-1;for(let i=m.e;i<=m.d;i++)if(G.v[i]>G.v[iv])iv=i;for(let i=m.d;i<=m.l;i++){const r=Math.hypot(P[i][1]-P[m.l][1],P[i][2]-P[m.l][2]);if(r>fr){fr=r;ifa=i}}
+ const R=[['Freefall time',T(s.ff)],['Top falling speed',V(s.max),iv],['Average falling speed',V(s.avg)],['Time under canopy',T(s.ct)],['Average speed over the ground',V(s.gs)],['Distance flown per height lost',s.glide.toFixed(1)+' to 1'],['Opened this far from landing',D(s.away),m.d],['Farthest from landing under canopy',D(s.far),ifa],['Landing direction','Toward '+C(s.hd)]];
+ $('more').innerHTML=R.map(([k,v,i])=>i===undefined?`<div><span>${k}</span><b>${v}</b></div>`:`<button data-i="${i}" title="See it in the replay"><span>${k}</span><b>${v}</b></button>`).join('');
+ $('gates').innerHTML=gates().map(z=>{let i=m.d;while(i<m.l&&P[i][3]>z)i++;const r=Math.hypot(P[i][1]-P[m.l][1],P[i][2]-P[m.l][2]);return`<button data-i="${i}"><b>At ${H(z)}</b><span>${D(r)} from landing, ${T(P[m.l][0]-P[i][0])} left</span><i style="--k:${(r/(s.far||1)).toFixed(3)}"></i></button>`}).join('')||'<p class="note">Deployment was below these heights.</p>';
+ const w=O.warn[j.id];$('wsec').hidden=!w?.length;$('warns').replaceChildren(...(w||[]).map(t=>{const l=document.createElement('li');l.textContent=t;return l}));fixes()}
+for(const i of['more','gates'])$(i).onclick=e=>{const b=e.target.closest('[data-i]');if(b)jumpTo(J().P[+b.dataset.i][0])};
+// 24 s around each marker: height line, falling speed columns, the marker and where it was found
+function fixes(){
+ const{P,m,a}=J();for(const k of'ed'){
+  const o=P[m[k]][0]-P[a[k]][0];put($('f'+k+'-t'),H(P[m[k]][3])+(Math.abs(o)<.05?', as found':`, moved ${Math.abs(o).toFixed(0)} s ${o<0?'earlier':'later'}`));
+  const f=fit($('f'+k));if(!f)continue;const{c,w,h}=f,t0=P[a[k]][0]-12,X=t=>(t-t0)/24*w,i0=idx(t0),i1=Math.min(P.length-1,idx(t0+24)),I=[];for(let i=i0;i<=i1;i++)I.push(i);
+  const vm=Math.max(12,...I.map(i=>G.v[i])),hs=I.map(i=>P[i][3]),lo=Math.min(...hs),hi=Math.max(...hs,lo+40);
+  c.fillStyle=SAND;c.globalAlpha=.42;for(const i of I){const y=Math.max(0,G.v[i])/vm*(h-34);c.fillRect(X(P[i][0])-1.5,h-4-y,3,y)}c.globalAlpha=1;
+  c.beginPath();I.forEach((i,n)=>{const y=h-10-(P[i][3]-lo)/(hi-lo)*(h-40);n?c.lineTo(X(P[i][0]),y):c.moveTo(X(P[i][0]),y)});c.strokeStyle=SKY;c.lineWidth=3;c.lineJoin='round';c.stroke();
+  const xa=X(P[a[k]][0]);if(Math.abs(o)>=.05){c.setLineDash([3,5]);c.beginPath();c.moveTo(xa,22);c.lineTo(xa,h);c.strokeStyle=SOFT;c.lineWidth=1.5;c.stroke();c.setLineDash([])}
+  const x=X(P[m[k]][0]);c.fillStyle=INK;c.fillRect(x-1.5,22,3,h-22);c.beginPath();c.arc(x,h-10-(P[m[k]][3]-lo)/(hi-lo)*(h-40),6,0,7);c.fill();
+  c.font='600 14px '+TEXT;c.textBaseline='alphabetic';c.fillStyle=SKY;c.textAlign='left';c.fillText('Height',8,16);c.fillStyle=SAND;c.textAlign='right';c.fillText('Falling speed',w-8,16)}}
+const move=(k,s)=>{const{P,m}=J();let i=m[k];const t=P[i][0]+s;while(i>0&&i<P.length-1&&(s>0?P[i][0]<t:P[i][0]>t))i+=s;
+ if(k==='e'&&i>=m.d-2||k==='d'&&(i<=m.e+2||i>=m.l-2)){UI.sfx('deny');UI.bump($('f'+k),'nope');return}m[k]=i;save();draw()};
+for(const k of'ed'){$(k+'-').onclick=()=>move(k,-1);$(k+'+').onclick=()=>move(k,1)}
+$('rs').onclick=()=>{J().m={...J().a};save();draw()};
+$('f').onsubmit=e=>e.preventDefault();$('nm').oninput=e=>{J().name=e.target.value;save();title()};$('nm').onchange=()=>draw();$('nt').oninput=e=>{J().note=e.target.value;save()};$('nt').onchange=()=>book();
+const title=()=>{const j=J(),t=j.name||'Unnamed jump';put($('jnm'),t);$('sim').hidden=j.id!=='sample';$('jn').setAttribute('aria-label',t+(j.id==='sample'?', simulated, not a real jump':'')+'. Choose another jump')};
+
+// ==== logbook ====
+const mini=x=>{const{P,m}=x,a=Math.max(0,P[m.e][0]-25),b=P[m.l][0],top=P[m.e][3]*1.12,q=(f,t)=>{const s=Math.max(1,Math.floor((t-f)/50)),o=[];for(let i=f;i<t;i+=s)o.push(i);o.push(t);return o.map(i=>((P[i][0]-a)/(b-a)*196+2).toFixed(1)+' '+(58-Math.max(0,P[i][3])/top*54).toFixed(1)).join('L')},i0=Math.max(0,P.findIndex(p=>p[0]>=a)),l=(f,t,c)=>`<path d="M${q(f,t)}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+ return`<svg viewBox="0 0 200 62" preserveAspectRatio="none" aria-hidden="true">${l(i0,m.e,SOFT)}${l(m.e,m.d,SAND)}${l(m.d,m.l,SKY)}</svg>`};
+function book(){
+ const u=$('list');u.textContent='';
+ S.jumps.forEach((x,i)=>{const l=document.createElement('li'),b=document.createElement('button'),{P,m}=x;l.dataset.key=x.id;b.className='it';b.setAttribute('aria-current',i===S.cur);
+  b.innerHTML=mini(x)+'<span><strong></strong><span></span><em></em></span>';b.querySelector('strong').textContent=x.name||'Unnamed jump';
+  b.querySelector('span span').textContent=`${H(P[m.e][3])} to ${H(P[m.d][3])}, freefall ${T(P[m.d][0]-P[m.e][0])}`;const n=b.querySelector('em');n.textContent=x.id==='sample'&&!x.note?'Simulated, not a real jump':x.note.split('\n')[0];if(!n.textContent)n.remove();
+  b.onclick=()=>{S.cur=i;stop();save();tour=1;home();draw();show('jump')};l.append(b);
+  if(x.id!=='sample'){const r=document.createElement('button');r.className='rm';r.textContent='Remove';r.dataset.sfx='back';r.setAttribute('aria-label','Remove '+x.name);
+   r.onclick=()=>UI.flip(u,()=>{const g=S.jumps.splice(i,1)[0];if(S.cur>=i)S.cur=Math.max(0,S.cur-1);save();draw();
+    UI.toast('Removed '+g.name+'.',{act:'Undo',ms:15000,fn(){UI.flip($('list'),()=>{S.jumps.splice(i,0,g);S.cur=i;save();draw()});UI.toast('Restored '+g.name+'.')}})});l.append(r)}
+  u.append(l)})}
+
+// ==== everything again after a change of jump, marker or unit ====
+let lastId='';
+function draw(){
+ const j=J(),new_=lastId!==j.id;lastId=j.id;prep();const s=Eng.stats(j.P,j.m);if(new_){home();cam.yaw=REST.yaw+(tour?1.1:0)}
+ for(const[k,v]of[['kE',H(s.exit)],['kD',H(s.dep)],['kC',T(s.ct)],['kR',D(s.route)]])view==='jump'?UI.roll($(k),v):$(k).textContent=v;
+ $('ft').setAttribute('aria-pressed',!!S.ft);$('me').setAttribute('aria-pressed',!S.ft);
+ if(document.activeElement!==$('nm'))$('nm').value=j.name;if(document.activeElement!==$('nt'))$('nt').value=j.note;
+ title();book();details();face();tape();fresh=1;need()}
+$('ft').onclick=()=>{S.ft=true;save();draw()};$('me').onclick=()=>{S.ft=false;save();draw()};
+
+// ==== messages, files, screens ====
+let hush=0;
+const say=(t,b)=>{clearTimeout(hush);const e=$('msg');e.className=b?'bad':'';e.firstChild.textContent=t;e.hidden=!t;if(b)UI.sfx('deny');else hush=setTimeout(()=>e.hidden=true,Math.max(6000,t.length*85))};
+$('msg').lastChild.onclick=()=>$('msg').hidden=true;
+const show=v=>{if(v!=='jump')stop();view=v;document.body.classList.toggle('is-rec',v==='rec');
+ document.querySelectorAll('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+ document.querySelector('main').scrollTop=0;if(v==='jump'){tape();fresh=1;need()}if(v==='det')fixes()};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));$('jn').onclick=()=>show('log');
+const add=(P,name,note,warn)=>{const a=Eng.find(P),id=Date.now()+'';S.jumps.unshift({id,name,note:note||'',P,a,m:{...a}});if(warn?.length){O.warn[id]=warn;for(const k in O.warn)if(!S.jumps.some(j=>j.id===k))delete O.warn[k];keep()}S.cur=0;at=.62;tour=1;save();show('jump');draw();UI.sfx('done')};
+const open=async f=>{if(!f)return;stop();try{if(f.size>4e7)throw Error('This file is over 40 MB. Trim it to one jump first.');const P=Eng.load(await f.text()),w=[...(Eng.load.warn||[])];add(P,f.name.replace(/\.[^.]+$/,'').slice(0,80),'',w);say('Opened '+f.name+'. Check that the exit and deployment markers look right. '+w.join(' '))}catch(e){say('Could not open '+f.name+'. '+e.message,1)}};
+$('file').onchange=e=>{open(e.target.files[0]);e.target.value=''};document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('file').click());
+let dz=0;const dropOff=()=>{clearTimeout(dz);$('dropz').hidden=true};
+addEventListener('dragover',e=>{e.preventDefault();if([...(e.dataTransfer?.types||[])].includes('Files')){$('dropz').hidden=false;clearTimeout(dz);dz=setTimeout(dropOff,250)}});
+addEventListener('drop',e=>{e.preventDefault();dropOff();open(e.dataTransfer.files[0])});
+window.App={show,say,addTrack:add,get ft(){return S.ft}};
+
+// ==== start ====
+$('hint').hidden=!!O.hint;face_();keys();
+if(window.claude?.hot?.data?.at)at=window.claude.hot.data.at;window.claude?.hot?.snapshot(()=>({at}));
+prep();show('jump');draw();
+if(J().id==='sample'&&!window.Phone)say('Showing a simulated sample jump. Open your own FlySight CSV, GPX or CSV file to replace it.');
+new ResizeObserver(()=>{if(view==='jump'){tape();fresh=1;need()}if(view==='det')fixes()}).observe(document.querySelector('main'));
+new ResizeObserver(()=>{if(view==='jump'){tape();fresh=1;need()}}).observe($('stage'));
+document.fonts?.ready.then(()=>{tape();fixes();fresh=1;need()});
+}</script>
+
+<script>
+// ==== phone recorder: only where window.Phone exists (webphone.js in a browser, the Android app) ====
+if(window.Phone){
+const v=document.getElementById('recv'),$=i=>document.getElementById(i),web=!!Phone.web;
+document.querySelectorAll('[data-phone]').forEach(e=>e.hidden=false);
+v.innerHTML=`<div class="rec"><section aria-label="Recorder">
+<button id="go" class="go"><b>Start</b><span>before you board</span></button>
+<div id="live" hidden><p class="lt"><span>Recording</span><span id="pts"></span></p><p id="tm" class="num" role="timer" aria-label="Recording time"></p><div id="secs" aria-hidden="true"><i></i></div></div>
+<p id="rerr" role="alert" hidden></p><p id="rm" role="status"></p>
+<ul id="chk"></ul>
+<button id="stp" class="stop" hidden>Hold to stop</button>${web?'<button id="pkb">Pocket mode</button>':''}</section>
+<section><p class="note">${web?'Tap Start, then Pocket mode. Keep this page open and the screen on: recording stops if the phone locks.':'Start before you board and stop after landing. Make one recording for each jump.'}</p>
+<div><button id="toharp">Map, winds, HARP</button></div><div id="raw"></div></section></div>`;
+const nm=n=>n.replace(/jump-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d\.txt/,'$3/$2/$1 at $4:$5'),put=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+let was=null,busy=0,shown=null,tab=document.querySelector('[data-v=rec]');
+const st=()=>{try{return JSON.parse(Phone.status())}catch{return{}}};
+// lamp colour, name, words
+const row=(c,a,b)=>`<li><span class="lamp ${c}"></span><span>${a}</span><b class="${{g:'go-t',y:'wait-t',r:'stop-t'}[c]||''}">${b}</b></li>`;
+function draw(m){
+ const s=st(),t=s.sec||0,on=!!s.on,acc=s.acc>0?Math.round(s.acc):0;
+ $('go').hidden=on;$('live').hidden=!on;$('stp').hidden=!on;
+ if($('pkb'))$('pkb').classList.toggle('go',on);
+ const gps=on?(!s.gps?['y','searching, stay outdoors']:s.age>5?['r',`lost for ${s.age} s`]:!acc?['y','good to unknown']:acc>20?['y',`weak, good to ${acc} m`]:['g',`good to ${acc} m`]):web?(/^Location/.test(s.err)?['r','blocked']:['','checked when you start']):s.gpsOn?['g','ready']:['r','turned off on this phone'];
+ if(on){put($('tm'),Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));$('secs').firstChild.style.setProperty('--s',t%60+1);put($('pts'),`${s.gps||0} GPS points`)}
+ tab.className=on?'live'+(gps[0]==='g'?' ok':''):'';tab.setAttribute('aria-label',on?'Record, recording now':'Record');
+ const err=s.err||'';$('rerr').hidden=!err;put($('rerr'),err);if(m!==undefined&&m!==err)put($('rm'),m||'');
+ const h=row(gps[0],'GPS',gps[1])+(web?'':s.hasBaro?row('g','Air pressure sensor',on?`${s.baro} readings`:'ready'):row('y','Air pressure sensor','none, heights will be less exact'));if($('chk').dataset.h!==h){$('chk').dataset.h=h;$('chk').innerHTML=h}
+ if(was!==null&&was!==on){list();UI.bump($(on?'live':'go'))}was=on}
+function use(n,first){const t=Phone.read(n);try{const r=Eng.phone(t);App.addTrack(r.P,'Jump '+nm(n),'',r.warn);App.say(['Recording read. Check that the exit and deployment markers look right.',...r.warn].join(' '));$('rm').textContent='';return true}catch(e){App.show('rec');$('rm').textContent=(first?'Recording saved. ':'')+e.message;UI.sfx('deny');return false}}
+function list(){
+ let a=[];try{a=JSON.parse(Phone.list())}catch{}const k=JSON.stringify(a);if(k===shown)return;shown=k;const w=$('raw');w.textContent='';if(!a.length)return;
+ const h=document.createElement('h2');h.textContent=`Recordings on this phone (${a.length})`;h.style.marginBottom='12px';w.append(h);
+ for(const n of a){const q=document.createElement('div'),b=document.createElement('b'),r=document.createElement('div');q.className='q';r.className='row';b.textContent=nm(n);
+  const key=(t,f)=>{const x=document.createElement('button');x.textContent=t;x.setAttribute('aria-label',`${t}: ${nm(n)}`);if(f)x.onclick=f;r.append(x);return x};
+  key('Read',()=>use(n));key('Save a copy',()=>Phone.save(n));const d=key('Hold to delete');d.className='stop';d.setAttribute('aria-label',`Delete ${nm(n)}. Press and hold to confirm`);
+  UI.hold(d,()=>{Phone.remove(n);list();UI.toast('Recording deleted.')});q.append(b,r);w.append(q)}}
+if($('pkb'))$('pkb').onclick=()=>WebPhone.pocket();
+$('go').onclick=()=>{if(st().on||busy)return;$('rm').textContent='';Phone.start();draw()};
+UI.hold($('stp'),()=>{const s=st();if(!s.on)return;busy=1;Phone.stop();$('rm').textContent='Reading the recording...';setTimeout(()=>{busy=0;draw();list();use(s.name,true)},700)},900);
+window.onSaved=o=>{const t=o?'Copy saved.':'The copy was not saved.';$('rm').textContent=t;UI.toast(t,{bad:!o})};
+window.onPhone=m=>{draw(m);list()};
+$('toharp').onclick=()=>{if(UI.inShell)UI.go('harp');else if(parent!==self)parent.location.hash='#harp';else location.href='harp.html'};
+setInterval(()=>draw(),1000);draw();list();App.show('rec')}
+</script>
+</body></html>

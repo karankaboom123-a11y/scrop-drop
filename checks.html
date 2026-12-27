@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jump checklist</title>
+<meta name="claude:search" content="A tap-to-tick checklist for spotters and jumpers using the RA-1 parachute from the ALH, Mi-17, AN-32 or C-295. Runs one large item at a time with a wide confirm key, or as a whole list, by role and stage. Also seconds between groups, and stop-the-jump rules. Dark, with bone white type, maroon keys and a red stop bar.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<style>
+:root{--bar:52px;--peek:104px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.nb{white-space:nowrap}
+
+/* the red stop bar: on every screen, one tap away */
+#stop{position:sticky;top:0;z-index:30;width:100%;height:var(--bar);min-height:0;padding:0 var(--pad);border-radius:0;justify-content:flex-start;gap:12px;
+  background:#a3211a;color:#fff;font:800 24px/1 var(--disp);box-shadow:inset 0 1px 0 #ffffff30,0 2px 0 #000}
+#stop:hover{background:#b8291f}
+#stop:active{transform:none;background:#7d1711}
+#stop:focus-visible{outline-offset:-5px;outline-color:#fff}
+#stop svg{width:26px;height:26px;flex:none}
+#stop .open{margin-left:auto;font:600 16px/1 var(--text)}
+.rules{list-style:none;margin:0;padding:0}
+.rules li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;padding:13px 0;border-top:1px solid var(--line);font-size:20px;line-height:1.3}
+.rules li:first-child{border-top:0}
+.rules svg{width:26px;height:26px}
+.rules .do{grid-template-columns:minmax(0,1fr);border:0;margin:8px 0 18px;padding:16px;background:#a3211a;color:#fff;border-radius:3px;font-size:22px}
+.wide{width:100%;min-height:64px;font-size:19px}
+
+/* frame */
+#app{max-width:1440px;margin-inline:auto}
+#main{display:flex;flex-direction:column}
+#main>h1{padding:14px var(--pad) 10px;font-size:32px}
+#rail{display:none}
+.running #main{height:max(420px,calc(100dvh - var(--bar) - var(--peek)))}
+
+/* role and stage selectors */
+#nav,#stg{flex:none;border-radius:0}
+#nav>button{padding:6px 5px;font-size:16px;line-height:1.05}
+#nav>button .lamp{width:10px;height:10px;box-shadow:0 0 0 1.5px var(--bg)}
+#stg{background:var(--deck);padding-top:0}
+#stg>.thumb{top:0}
+#stg>button{flex-direction:column;gap:8px;min-height:60px;padding:8px 6px;font-size:16px;white-space:nowrap}
+.lps{display:flex;gap:4px;align-items:center;min-height:10px}
+.lps i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--edge)}
+.lps i.on{background:var(--go);box-shadow:none}
+[aria-pressed=true] .lps i,[aria-current=true] .lps i{box-shadow:inset 0 0 0 1.5px #7b6d68}
+[aria-pressed=true] .lps i.on,[aria-current=true] .lps i.on{background:#157a42;box-shadow:none}
+.lps b{font:800 17px/1 var(--disp)}
+
+#tool{flex:none;display:flex;align-items:center;gap:8px;padding:8px var(--pad) 10px}
+#tool button{min-height:44px;font-size:16px;padding:6px 12px}
+#ct{flex:1;color:var(--ink);font:800 24px/1 var(--disp)}
+
+/* the run: one item large, the rest rolling away above and below it */
+#run{flex:1;display:flex;flex-direction:column;min-height:0}
+#well{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 48px;border-block:1px solid var(--line);background:#090607}
+#drum{position:relative;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#drum:active{cursor:grabbing}
+#drum:focus-visible{outline-offset:-4px}
+#drum ol{list-style:none;margin:0;padding:0}
+.it{position:absolute;left:var(--pad);right:12px;top:0;transform-origin:0 0;will-change:transform,opacity}
+.it .n{display:flex;align-items:center;gap:12px;font:800 30px/1 var(--disp);color:var(--soft);margin-bottom:8px}
+.it .n .lamp{width:26px;height:26px;background:none;box-shadow:inset 0 0 0 3px var(--edge)}
+.it.ok .n .lamp{background:var(--go);box-shadow:0 0 18px #5bcb8870}
+.it .t{font:800 clamp(32px,min(10.2vw,7.6dvh),62px)/1.03 var(--disp);text-wrap:balance;max-width:21em}
+.it .t b{color:var(--sand);font-weight:800}
+.it.end .t{font-size:clamp(52px,min(17vw,13dvh),110px);line-height:.95}
+.it.end .n{color:var(--ink)}
+/* what a sideways swipe is about to do */
+#sw{position:absolute;left:var(--pad);top:0;height:52px;display:flex;align-items:center;gap:12px;font:800 26px/1 var(--disp);opacity:0;pointer-events:none;color:var(--soft)}
+#sw .lamp{width:36px;height:36px;background:none;box-shadow:inset 0 0 0 3px var(--edge)}
+#sw.arm{color:var(--ink)}
+#sw.arm .lamp{background:var(--go);box-shadow:0 0 22px #5bcb8890}
+#sw.un.arm .lamp{background:none;box-shadow:inset 0 0 0 3px var(--ink)}
+#sw.un{left:auto;right:14px}
+
+/* tape on the thumb side: one lamp for each item, drag it to move through the list */
+#tape{position:relative;touch-action:none;cursor:ns-resize;border-left:1px solid var(--line);background:repeating-linear-gradient(180deg,var(--line) 0 1px,transparent 1px 9px) 0 0/7px 100% no-repeat}
+#tape i{position:absolute;left:21px;width:14px;height:14px;margin-top:-7px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--edge)}
+#tape i::before{content:"";position:absolute;left:-21px;top:6px;width:14px;height:2px;background:var(--edge)}
+#tape i.on{background:var(--go);box-shadow:0 0 10px #5bcb8870}
+#tape i.fin{height:4px;width:18px;left:19px;margin-top:-2px;border-radius:0;background:var(--edge);box-shadow:none}
+#tape i.fin::before{display:none}
+#ptr{position:absolute;left:-1px;top:0;width:0;height:0;border:solid transparent;border-width:9px 0 9px 15px;border-left-color:var(--ink);margin-top:-9px}
+
+/* latch */
+#keys{flex:none;display:grid;grid-template-columns:68px minmax(0,1fr) 68px;gap:10px;padding:12px var(--pad) 14px}
+#keys>button{min-height:88px}
+#bk,#sk{flex-direction:column;gap:6px;padding:8px 2px;font-size:16px}
+#bk svg,#sk svg{width:22px;height:22px}
+#latch{justify-content:flex-start;gap:13px;padding:10px 12px;text-align:left;background:var(--act);color:#fff}
+#latch:hover{background:var(--act2)}
+#latch b{display:block;font:800 clamp(28px,8vw,36px)/1 var(--disp)}
+#latch small{display:block;font:500 15px/1.2 var(--text);color:#f3d5dc;margin-top:5px}
+#latch small:empty{display:none}
+.slot{position:relative;flex:none;width:66px;height:48px;border-radius:3px;background:#0a0506;box-shadow:inset 0 2px 6px #000,0 1px 0 #ffffff26}
+.slot::before{content:"";position:absolute;left:10px;top:17px;width:14px;height:14px;border-radius:50%;background:var(--go);box-shadow:0 0 12px var(--go);opacity:0;transition:opacity .12s}
+.slot i{position:absolute;left:4px;top:4px;width:28px;height:40px;border-radius:2px;background:linear-gradient(90deg,transparent 12px,var(--act) 12px 16px,transparent 16px),var(--ink);box-shadow:0 2px 4px #000;transition:transform .15s var(--out)}
+#latch.on .slot i{transform:translateX(30px)}
+#latch.on .slot::before{opacity:1}
+#latch.kept{background:var(--plate2);color:var(--ink)}
+#latch.kept small{color:var(--soft)}
+#latch.nx .slot{display:none}
+
+/* whole list */
+#all{padding:0 var(--pad) 18px}
+#li{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);column-gap:40px}
+#li label{display:flex;gap:16px;align-items:center;min-height:62px;padding:9px 0;border-top:1px solid var(--line);cursor:pointer;font-weight:500;font-size:18px;line-height:1.3}
+#li input{width:36px;height:36px}
+#li b{color:var(--sand);font-weight:700}
+#li input:checked+span{color:var(--soft)}
+#nx{margin-top:14px;min-height:64px;width:100%;font-size:19px}
+
+/* limits and load */
+#info{padding:8px var(--pad) 24px}
+#info h2{margin-bottom:10px}
+#info section+section{margin-top:36px}
+table{border-collapse:collapse;width:100%}
+td{border-top:1px solid var(--line);padding:12px 0;vertical-align:baseline;text-align:left}
+td:first-child{color:var(--soft);padding-right:14px;width:44%}
+td b{font:800 34px/1 var(--disp);color:var(--sand);white-space:nowrap}
+td b+span{white-space:nowrap}
+#info .note{margin-top:12px}
+.spd{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:16px;align-items:end}
+.spd input[type=number]{font:800 32px/1 var(--disp);text-align:center;height:60px}
+.sep{margin-top:16px}
+.sep>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:4px 12px;padding-top:12px}
+.sep .num{font-size:58px;line-height:.86;color:var(--ink)}
+.min{grid-column:1/-1;position:relative;height:30px;overflow:hidden;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px calc(100%/12)) 0 100%/100% 12px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100%/60)) 0 100%/100% 6px no-repeat,#070506}
+.min i{position:absolute;inset:0;transition:transform .3s var(--out),opacity .2s}
+.min i::before{content:"";position:absolute;left:0;top:0;width:5px;height:18px;background:var(--sky)}
+.sep .axis{display:flex;justify-content:space-between;color:var(--soft);font-size:15px;padding-top:6px}
+#gr{height:60px}
+#ld{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px 24px}
+
+footer{padding-block:12px 48px}
+footer p:first-child{font-weight:600;font-size:16px;line-height:1.3}
+footer .note{margin-top:14px;font-size:16px}
+/* messages come in under the stop bar, so they never cover the latch */
+#toasts{bottom:auto;top:calc(var(--bar) + 8px)}
+
+@media(min-width:900px){
+  :root{--peek:58px}
+  #app{display:grid;grid-template-columns:336px minmax(0,1fr)}
+  #rail{display:block;padding:12px 20px 12px var(--pad);border-right:1px solid var(--line)}
+  #rail h1{font-size:36px;margin-bottom:8px}
+  #rail h3{font-size:20px;margin:8px 0 2px;color:var(--soft)}
+  #rail button{width:100%;justify-content:space-between;min-height:44px;padding:6px 12px;font-size:16px;background:none;box-shadow:none;text-align:left;transform:none}
+  #rail button:hover{background:var(--plate2)}
+  #rail button[aria-current=true]{background:var(--ink)}
+  #rail .solid{margin-top:8px;border-top:1px solid var(--line);border-radius:0;padding-top:8px}
+  .running #main{height:max(480px,calc(100dvh - var(--bar) - var(--peek)))}
+  #main>h1,#nav,#stg{display:none!important}
+  #tool{padding:14px 28px}
+  #ct{font-size:34px}
+  #toasts{left:336px;top:calc(var(--bar) + 84px)}
+  .it{left:40px;right:30px}
+  #sw{left:40px}
+  #well{grid-template-columns:minmax(0,1fr) 64px}
+  #tape i{left:29px}
+  #tape i::before{left:-29px;width:20px}
+  #tape i.fin{left:27px}
+  #keys{grid-template-columns:96px minmax(0,560px) 96px;padding:16px 40px}
+  #all,#info{padding-inline:28px}
+  #li{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #nx{width:auto;min-width:300px}
+
+  #info .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px}
+  #info .two section+section{margin-top:0}
+}
+/* small phones: give the room to the item */
+@media(max-width:380px){#tool{gap:6px}#tool button{font-size:15px;padding:6px 8px}#ct{white-space:nowrap;font-size:22px}}
+@media(max-width:899px) and (max-height:700px){#main>h1{padding-block:8px 4px;font-size:26px}#stg>button{min-height:52px;gap:6px;padding-block:5px}#tool{padding-block:6px 8px}#keys{padding-block:9px 11px}#keys>button{min-height:76px}.it .n{font-size:26px;margin-bottom:5px}}
+@media(max-width:899px) and (max-height:640px){.it .t{font-size:31px}}
+/* phone on its side: selectors scroll away, item and latch stay together */
+@media(max-width:899px) and (max-height:480px){.running #main{height:560px}}
+@media(min-width:900px) and (max-width:1180px){#info .two{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+
+<button id="stop" aria-haspopup="dialog">
+  <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M8 1h10l7 7v10l-7 7H8l-7-7V8z" fill="#fff"/><path d="M6 11h14v4H6z" fill="#a3211a"/></svg>
+  <span>Do not exit if any of these is true</span><span class="open" aria-hidden="true">Open</span>
+</button>
+
+<div id="app">
+  <aside id="rail"><h1 class="solo">Jump checklist</h1><nav id="panel" aria-label="Roles and stages"></nav></aside>
+  <main id="main">
+    <h1 class="solo">Jump checklist</h1>
+    <nav id="nav" class="seg" aria-label="Sections"></nav>
+    <div id="stg" class="seg" role="group" aria-label="Stages"></div>
+    <div id="tool"><p id="ct" role="status"></p><button id="mode"></button><button id="new">Start a new jump</button></div>
+
+    <section id="run" aria-label="One item at a time">
+      <div id="well">
+        <div id="drum" tabindex="0" aria-label="Checklist items. Up and down arrows move, Enter confirms"><div id="sw" aria-hidden="true"><span class="lamp"></span><span></span></div><ol id="ol"></ol></div>
+        <div id="tape" aria-hidden="true"></div>
+      </div>
+      <p id="say" class="sr" aria-live="polite"></p>
+      <div id="keys">
+        <button id="bk" data-sfx="back"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 14l7-7 7 7" fill="none" stroke="currentColor" stroke-width="3.4"/></svg><span>Back</span></button>
+        <button id="latch" data-sfx=""><span class="slot" aria-hidden="true"><i></i></span><span><b></b><small></small></span></button>
+        <button id="sk" data-sfx="move"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 8l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3.4"/></svg><span>Skip</span></button>
+      </div>
+    </section>
+
+    <section id="all" aria-label="Whole list" hidden><ul id="li"></ul><button id="nx" class="go"></button></section>
+
+    <section id="info" aria-label="Limits and load" hidden>
+      <div class="two">
+        <section><h2>RA-1 limits</h2>
+          <table>
+            <tr><td>Most all-up weight</td><td><b>450 lb (204 kg)</b></td></tr>
+            <tr><td>Lowest recommended free-fall exit</td><td><b>5,000 ft</b> <span>above ground</span></td></tr>
+            <tr><td>Lowest recommended deployment</td><td><b>3,500 ft</b> <span>above ground</span></td></tr>
+            <tr><td>Highest deployment</td><td><b>25,000 ft</b> <span>above sea level</span></td></tr>
+          </table>
+          <p class="note">Maker’s published figures. Use your unit’s figure wherever it is stricter.</p>
+        </section>
+        <section><h2>Seconds between groups</h2>
+          <div class="spd"><label for="gr">Ground speed<input id="gr" type="range" min="20" max="200" step="1"></label><label for="gs">Knots<input id="gs" type="number" inputmode="numeric" min="20" max="200"></label></div>
+          <div class="sep" id="sep">
+            <div><span>Solo jumpers</span><span class="num" id="s1"></span><div class="min" id="m1" aria-hidden="true"></div></div>
+            <div><span>Small groups</span><span class="num" id="s2"></span><div class="min" id="m2" aria-hidden="true"></div></div>
+            <div class="axis" aria-hidden="true"><span>0 s</span><span>Each mark is one exit</span><span>60 s</span></div>
+          </div>
+          <p id="sec" class="wait-t" role="status" style="margin-top:14px;font-weight:600"></p>
+          <p class="note">Sport-jumping minimums, rounded up, using speed over the ground. A team jumping together uses the interval its jumpmaster orders.</p>
+        </section>
+      </div>
+      <section style="margin-top:36px"><h2>Load details</h2><div id="ld"></div></section>
+    </section>
+  </main>
+</div>
+
+<footer class="w"><p>Your unit’s procedures and the RA-1 manual come first. Have your jumpmaster approve this list before use.</p><p class="note">Entries stay in this browser. Sources: <a href="https://glomex-ms.com/wp-content/uploads/2024/04/ASNA-RA-Intruder-Family.pdf" target="_blank" rel="noopener">Airborne Systems</a>, <a href="https://uspa.org/sim/4-7" target="_blank" rel="noopener">USPA spotting</a>, <a href="https://uspa.org/sim/4-4" target="_blank" rel="noopener">USPA safety checks</a>, <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_91-32B.pdf" target="_blank" rel="noopener">FAA helicopter safety</a>.</p></footer>
+
+<script>{
+const $=i=>document.getElementById(i),KEY='jump-check',E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const C={spot:[['Before boarding',['Winds checked at the ground, under canopy, in freefall and at exit height','Exit and opening points on the map, with wind drift allowed for','Jump run direction, height and speed agreed with the pilot','Go, no-go and go-around signals agreed with the pilot and crew','Door, seating and weight limits confirmed, loose items secured','Everyone briefed on the boarding route, clear of rotors and propellers','Exit order and time between groups told to everyone','Alternate landing areas and hazards pointed out','Comn check done with the pilot and the ground party']],['On jump run',['Skydivers: the group ahead has enough space','Planes: airspace clear below, level and to both sides','Airport: landing area in sight, distance and direction right for the wind','Clouds: clear path down, wide enough for the whole group','Exit light: still green, or the pilot’s spoken clearance confirmed, just before exit','Looked straight down using the horizon, not the aircraft, as the reference','“Clear to go” passed to the first group']],['Between and after',['Gap counted out loud for every group','Ground, clouds and traffic checked again before each exit','Exits stopped and a go-around requested if past the last safe exit point','Everyone accounted for on the ground','Spot, wind and off-landings passed to the next load']]],
+jump:[['Before boarding',['Fit to jump: rested, no alcohol or medicine that affects judgment','RA-1 main and reserve in date, rig checked by the jumpmaster','Three-ring releases correct on both sides','Chest and leg straps tight, ends stowed','Main, cutaway and reserve handles seated, touched in emergency order','Main and reserve pins seated, seen through the inspection windows','Automatic activation device on and set for the landing height','Altimeter set for the landing area','Helmet and goggles secure, oxygen working if ordered','Exit order, deployment height, landing area and alternate known']],['In the aircraft',['Boarded only by the route the crew gave, clear of rotors and propellers','Strapped in until the jumpmaster signals','Final check of straps, handles, pins and equipment, handles guarded near the door']],['Exit to landing',['Exited only on the jumpmaster’s command','Deployed at or above the ordered height','Parachute square and steerable; if not, emergency steps started without delay','Other parachutes in sight and clear, place in the stack held','Equipment released or lowered as ordered, landed into wind, no low turns','Reported in, all equipment accounted for']]],
+air:[['ALH and Mi-17',['Approached from the front or side, crouched, in the pilot’s view, never near the tail rotor','Loose items held or stowed, long items carried level and below the waist','Exit door or ramp confirmed, doors open and secured before the final check','Movement kept small and called out, so the crew can manage balance','Exit made clear of the airframe, wheels and any fittings']],['AN-32 and C-295',['Boarded behind the crew’s guide, well clear of the propellers','Seat belt on, oxygen plan followed if the flight goes high','Ramp or door exit confirmed, ramp locked in the exit position','Nobody past the crew’s safety line on the ramp until called forward','Higher exit speed allowed for in body position and spacing','Exit light and jumpmaster’s command both confirmed before exit']]]};
+const STOP=['The exit light is off or red, or the pilot has not approved the exit','You see aircraft, open parachutes or people below','Cloud is in the way, or you cannot see the ground and the landing area','You are too far from the landing area to get back with today’s winds','Any handle, pin, strap or altimeter is not right'],STAY='Stay in, tell the pilot, and ask for another pass or land with the aircraft.';
+const ROLE={spot:'Spotter',jump:'Jumper',air:'Aircraft',info:'Limits and load'};
+const LD=['Date and load number','Drop zone and landing height','Spotter','Pilot, aircraft type and tail number','Exit height','Deployment height','Jump run direction','Ground wind and upper winds','Alternate landing area','Emergency number and nearest hospital'],K0=()=>['Jumper','RA-1 rig','Rucksack','Weapon','Comn set','Navigation set, GPS'].map(n=>({n,m:'',w:''}));
+
+// ---- saved data: same key and shape as always. How the page is viewed has its own key
+let S={t:'spot',g:{},c:{},k:K0(),l:{},gs:90},V={mode:'run',swiped:0};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o?.k)S={...S,...o}}catch{}
+try{Object.assign(V,JSON.parse(localStorage.getItem('scrop-checks')))}catch{}
+if(!ROLE[S.t])S.t='spot';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}},saveV=()=>{try{localStorage.setItem('scrop-checks',JSON.stringify(V))}catch{}};
+const id=(t,g,i)=>t+g+'-'+i,full=(t,g)=>C[t][g][1].every((_,i)=>S.c[id(t,g,i)]);
+const G=()=>Math.min(S.g[S.t]||0,C[S.t].length-1),L=()=>C[S.t][G()][1],has=i=>!!S.c[id(S.t,G(),i)];
+const words=x=>E(x).replace(/^([A-Z][A-Za-z ,]+):/,'<b>$1:</b>').replace(/\w+(?:-\w+)+/g,'<span class="nb">$&</span>');
+const lamps=(t,g)=>`<span class="lps" data-lp="${t} ${g}" aria-hidden="true">${C[t][g][1].map((_,i)=>`<i class="${S.c[id(t,g,i)]?'on':''}"></i>`).join('')}</span>`;
+const ticking=()=>!!C[S.t];
+
+// ---- role and stage selectors
+$('nav').innerHTML=Object.entries(ROLE).map(([t,n])=>`<button data-t="${t}"><span>${n}</span></button>`).join('');
+$('panel').innerHTML=Object.entries(C).map(([t,s])=>`<h3>${ROLE[t]}</h3>`+s.map((x,g)=>`<button data-t="${t}" data-g="${g}"><span>${x[0]}</span>${lamps(t,g)}</button>`).join('')).join('')+'<button class="solid" data-t="info"><span>Limits and load</span></button>';
+let stgFor='';
+function selectors(){
+  const t=S.t,g=C[t]?G():0;
+  for(const b of $('nav').children){
+    const d=b.dataset.t;if(!d)continue;
+    b.setAttribute('aria-pressed',d===t);
+    const ok=!!C[d]&&C[d].every((_,i)=>full(d,i));
+    if(ok!==!!b.querySelector('.lamp')){if(ok)b.insertAdjacentHTML('beforeend','<span class="lamp g"></span><span class="sr">, all done</span>');else b.querySelectorAll('.lamp,.sr').forEach(e=>e.remove())}
+  }
+  $('stg').hidden=!C[t];
+  if(C[t]&&stgFor!==t){
+    stgFor=t;
+    $('stg').innerHTML=C[t].map((x,i)=>`<button data-g="${i}">${x[0]}${lamps(t,i)}</button>`).join('');
+  }
+  $('stg').querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===String(g)));
+  $('panel').querySelectorAll('button').forEach(b=>{const d=b.dataset;b.setAttribute('aria-current',d.t===t&&(t==='info'||d.g===String(g)))});
+  document.querySelectorAll('[data-lp]').forEach(e=>{const[a,q]=e.dataset.lp.split(' ');[...e.children].forEach((l,i)=>l.classList.toggle('on',!!S.c[id(a,+q,i)]))});
+}
+// ---- which screen is showing
+function draw(roll){
+  clearTimeout(later);
+  const tk=ticking(),run=tk&&V.mode==='run';
+  document.body.classList.toggle('running',run);
+  $('run').hidden=!run;$('all').hidden=!tk||run;$('info').hidden=S.t!=='info';
+  $('mode').hidden=!tk;$('mode').textContent=run?'Whole list':'One at a time';
+  selectors();
+  if(run)build(roll);else{$('ol').innerHTML='';items=[]}
+  if(tk&&!run)list();else $('li').innerHTML='';
+  if(tk)count();else $('ct').textContent='';
+  save();
+}
+function count(){
+  const n=L().length,d=L().filter((_,i)=>has(i)).length,nx=following();
+  $('ct').textContent=d===n?'All done.':`${d} of ${n} done`;
+  $('nx').hidden=!nx;if(nx)$('nx').textContent='Next: '+nx[1];
+}
+// the stage after this one: [key, name]
+function following(){const g=G(),x=C[S.t][g+1];return x?[g+1,x[0]]:null}
+function stage(g){
+  S.g[S.t]=+g;
+  draw(1);scrollTo(0,0);
+}
+
+// ---- one item at a time. P is where the roll is now, cur where it is going
+let items=[],H=[],P=0,cur=0,vel=0,raf=0,prev=0,later=0,lastHit=-999,dragX=0,dragI=0,marks=[];
+const drum=$('drum'),tape=$('tape'),sw=$('sw'),N=()=>L().length,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function firstOpen(from=0){const n=N();for(let k=0;k<n;k++){const i=(from+k)%n;if(!has(i))return i}return n}
+function build(roll){
+  const it=L(),n=it.length;
+  $('ol').innerHTML=it.map((x,i)=>`<li class="it" data-i="${i}" data-key="k${i}"><div class="n"><span class="lamp"></span><span>${i+1}</span><span class="sr"></span></div><div class="t">${words(x)}</div></li>`).join('')+`<li class="it end" data-i="${n}"><div class="n"></div><div class="t"></div></li>`;
+  items=[...$('ol').children];
+  tape.innerHTML='<div id="ptr"></div>'+it.map(()=>'<i></i>').join('')+'<i class="fin"></i>';
+  marks=[...tape.querySelectorAll('i')];
+  marks.forEach((m,i)=>m.style.top=5+i/n*90+'%');
+  cur=firstOpen();P=cur;vel=0;dragX=0;
+  states();measure();
+  if(roll&&!UI.still){P=cur+(cur?-1:1)*1.4;spin()}
+  where();
+}
+// lamps and words for every item, and the closing line
+function states(){
+  const n=N(),left=n-L().filter((_,i)=>has(i)).length;
+  items.forEach((e,i)=>{if(i===n)return;const on=has(i);e.classList.toggle('ok',on);marks[i].classList.toggle('on',on);e.querySelector('.sr').textContent=on?'Done':'Not done'});
+  const end=items[n];if(!end)return;
+  end.children[0].textContent=C[S.t][G()][0];
+  end.children[1].textContent=left?`${left} not done yet.`:'All done.';
+}
+function measure(){H=items.map(e=>e.offsetHeight);place()}
+function place(){
+  const m=items.length;if(!m)return;
+  const dh=drum.clientHeight,gap=innerWidth<900?20:30,sc=[],Y=[0];
+  for(let i=0;i<m;i++){const d=Math.min(1,Math.abs(i-P));sc[i]=1-.49*d*(2-d);Y[i+1]=Y[i]+H[i]*sc[i]+gap}
+  const a=clamp(Math.floor(P),0,m-1),f=P-a,h=H[a]+((H[a+1]??H[a])-H[a])*clamp(f,0,1),top=Math.max(12,dh*.46-h/2)-(Y[a]+(Y[a+1]-Y[a])*f);
+  for(let i=0;i<m;i++){
+    const d=Math.abs(i-P),y=top+Y[i],x=i===dragI?dragX:0,s=items[i].style;
+    s.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${sc[i].toFixed(4)})`;
+    s.opacity=(d<1?1-.34*d:.66).toFixed(3);
+    s.visibility=y>dh||y+H[i]*sc[i]<0?'hidden':'';
+  }
+  $('ptr').style.transform=`translateY(${(tape.clientHeight*(.05+clamp(P,-.3,m-.7)/Math.max(1,m-1)*.9)).toFixed(1)}px)`;
+  sw.style.transform=`translateY(${(dh*.46-26).toFixed(0)}px)`;
+}
+function spin(){if(UI.still){P=cur;dragX=0;place();return}if(!raf){prev=0;raf=requestAnimationFrame(step)}}
+function step(t){
+  // small fixed steps, so a slow phone gets there in the same time
+  let dt=prev?Math.min(.3,(t-prev)/1000):.016;prev=t;
+  if(!grip)dragX*=Math.exp(-dt*16);
+  for(;dt>0;dt-=.012){const h=Math.min(dt,.012);vel+=((cur-P)*190-vel*25)*h;P+=vel*h}
+  if(Math.abs(cur-P)<.002&&Math.abs(vel)<.02&&Math.abs(dragX)<.5){P=cur;vel=0;if(!grip)dragX=0;raf=0;place();return}
+  place();raf=requestAnimationFrame(step);
+}
+function to(i){const j=clamp(i,0,N());if(j!==cur){cur=j;where()}spin()}
+// keys follow the item in front
+function where(){
+  const n=N(),end=cur===n,on=!end&&has(cur),k=$('latch'),nx=following(),left=firstOpen()<n;
+  items.forEach((e,i)=>e.toggleAttribute('aria-current',i===cur));
+  $('bk').disabled=cur===0;$('sk').disabled=end;$('sk').lastElementChild.textContent=on?'Next':'Skip';
+  k.className=end?'nx':on?'on kept':'';
+  if(end){k.removeAttribute('role');k.removeAttribute('aria-checked')}else{k.setAttribute('role','switch');k.setAttribute('aria-checked',on)}
+  const b=k.querySelector('b'),s=k.querySelector('small');
+  b.textContent=end?(left?'Go to what is left':nx?'Next: '+nx[1]:'Back to the first item'):on?'Confirmed':'Confirm';
+  s.textContent=end?'':on?'Tap again to untick':V.swiped?'':'Or swipe the item right';
+  k.setAttribute('aria-label',end?b.textContent:'Confirm: '+L()[cur]);
+  $('say').textContent=end?items[n].children[1].textContent:`${cur+1} of ${n}. ${L()[cur]}. ${on?'Done':'Not done'}`;
+}
+function tick(i,on){
+  S.c[id(S.t,G(),i)]=on;save();
+  states();selectors();count();
+}
+function press(){
+  // a glove that bounces must not tick two items
+  const now=performance.now();if(now-lastHit<280)return;lastHit=now;
+  clearTimeout(later);
+  if(cur===N()){
+    const o=firstOpen(),nx=following();UI.sfx('ok');
+    if(o<N())to(o);else if(nx)stage(nx[0]);else to(0);
+    return;
+  }
+  const i=cur,on=!has(i);tick(i,on);
+  if(!on){UI.sfx('unlatch');where();return}
+  UI.sfx('latch');$('latch').classList.add('on');
+  UI.bump(marks[i]);
+  const go=()=>{const j=firstOpen(i);to(j);if(j===N())lightUp()};
+  UI.still?go():later=setTimeout(go,150);
+}
+// every item is ticked: the lamps run down the line once
+function lightUp(){
+  const sets=[marks.slice(0,-1),...[...document.querySelectorAll(`[data-lp="${S.t} ${G()}"]`)].map(e=>[...e.children])];
+  if(UI.still){UI.sfx('done');return}
+  for(const s of sets)s.forEach((l,i)=>l.animate([{transform:'scale(1)'},{transform:'scale(1.9)',background:'#f4ede3'},{transform:'scale(1)'}],{duration:300,delay:140+i*55,easing:'ease-out'}));
+  setTimeout(()=>UI.sfx('done'),140+N()*55);
+}
+const step1=d=>{clearTimeout(later);to(cur+d)};
+$('latch').onclick=press;$('bk').onclick=()=>step1(-1);$('sk').onclick=()=>step1(1);
+
+// drag up and down to roll, sideways to tick or untick
+let grip=null;
+drum.addEventListener('pointerdown',e=>{if(e.button)return;clearTimeout(later);grip={x:e.clientX,y:e.clientY,p:P,ax:'',id:e.pointerId,last:e.clientY,t:e.timeStamp,v:0,i:cur,arm:0}});
+drum.addEventListener('pointermove',e=>{
+  const g=grip;if(!g||e.pointerId!==g.id)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.ax){if(Math.hypot(dx,dy)<9)return;g.ax=Math.abs(dx)>Math.abs(dy)?'x':'y';drum.setPointerCapture(g.id)}
+  if(g.ax==='y'){
+    if(e.timeStamp>g.t){g.v=(e.clientY-g.last)/(e.timeStamp-g.t);g.last=e.clientY;g.t=e.timeStamp}
+    let p=g.p-dy/110;const m=N();if(p<0)p*=.3;if(p>m)p=m+(p-m)*.3;
+    cancelAnimationFrame(raf);raf=0;vel=0;P=p;
+    const r=clamp(Math.round(p),0,m);if(r!==cur){cur=r;UI.sfx('detent');where()}
+    place();
+  }else if(cur<N()){
+    const on=has(cur),ok=on?dx<0:dx>0,lim=Math.min(150,drum.clientWidth*.3);
+    dragI=cur;dragX=ok?dx*.9:dx*.18;
+    const arm=ok&&Math.abs(dx)>lim;if(arm!==!!g.arm){g.arm=arm;UI.sfx(arm?'detent':'move')}
+    sw.className=(on?'un':'')+(arm?' arm':'');sw.lastElementChild.textContent=arm?(on?'Let go to untick':''):'';
+    sw.style.opacity=ok?Math.min(1,Math.abs(dx)/lim):0;
+    if(!raf)place();
+  }
+});
+const letGo=e=>{
+  const g=grip;if(!g||e.pointerId!==g.id)return;grip=null;sw.style.opacity=0;
+  if(e.type==='pointercancel'){spin();return}
+  if(g.ax==='y'){to(clamp(Math.round(P-g.v*1.1),0,N()));return}
+  if(g.ax==='x'){if(g.arm){if(!V.swiped){V.swiped=1;saveV()}lastHit=0;press()}spin();return}
+  const li=e.target.closest?.('.it');if(li&&+li.dataset.i!==cur){UI.sfx('move');to(+li.dataset.i)}
+};
+drum.addEventListener('pointerup',letGo);drum.addEventListener('pointercancel',letGo);
+let wh=0,whT=0;
+drum.addEventListener('wheel',e=>{
+  const d=Math.sign(e.deltaY);if(!d||(d<0&&cur===0)||(d>0&&cur===N()))return;
+  e.preventDefault();wh+=e.deltaY;const n=performance.now();
+  if(Math.abs(wh)>50&&n-whT>110){wh=0;whT=n;UI.sfx('move');step1(d)}
+},{passive:false});
+// the tape is a scrub bar
+const scrub=e=>{const r=tape.getBoundingClientRect(),i=clamp(Math.round(((e.clientY-r.top)/r.height-.05)/.9*N()),0,N());if(i!==cur){UI.sfx('detent');clearTimeout(later);to(i)}};
+tape.addEventListener('pointerdown',e=>{tape.setPointerCapture(e.pointerId);scrub(e)});
+tape.addEventListener('pointermove',e=>{if(tape.hasPointerCapture(e.pointerId))scrub(e)});
+addEventListener('keydown',e=>{
+  if(!items.length||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const d={ArrowDown:1,ArrowUp:-1}[e.key];
+  if(d){e.preventDefault();UI.sfx('move');step1(d)}
+  else if(e.target===drum&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!e.repeat)press()}
+});
+new ResizeObserver(()=>items.length&&measure()).observe(drum);
+// when the typeface arrives, sizes change: measure again and let the selectors move their lit block
+const refit=()=>{if(items.length)measure();document.querySelectorAll('.seg>[aria-pressed=true]').forEach(b=>b.setAttribute('aria-pressed','true'))};
+document.fonts?.ready.then(refit);document.fonts?.addEventListener?.('loadingdone',refit);
+
+// ---- whole list
+function list(){
+  const t=S.t,g=G();
+  $('li').innerHTML=L().map((x,i)=>`<li data-key="k${i}"><label><input type="checkbox" data-c="${id(t,g,i)}" ${has(i)?'checked':''}><span>${words(x)}</span></label></li>`).join('');
+}
+$('mode').onclick=()=>{V.mode=V.mode==='run'?'list':'run';saveV();if(V.mode==='list')UI.flip($('main'),draw);else draw(1);scrollTo(0,0)};
+$('nx').onclick=()=>stage(following()[0]);
+
+// ---- limits, spacing, load details
+function pips(el,s){
+  const n=s?Math.floor(60/s)+1:0;
+  while(el.children.length<21)el.append(document.createElement('i'));
+  [...el.children].forEach((p,k)=>{p.style.transform=`translateX(${Math.min(101,k*(s||0)/60*100)}%)`;p.style.opacity=k<n?1:0});
+}
+function sec(){
+  const v=+S.gs,ok=v>=20&&v<=200,a=Math.ceil(1000/(v*1.68781)),b=Math.ceil(1500/(v*1.68781));
+  $('sec').textContent=ok?'':'Enter 20 to 200 knots.';
+  UI.roll($('s1'),ok?a+' s':'–',200);UI.roll($('s2'),ok?b+' s':'–',200);
+  pips($('m1'),ok?a:0);pips($('m2'),ok?b:0);
+}
+function info(){
+  $('gs').value=S.gs;$('gr').value=S.gs;sec();
+  $('ld').innerHTML=LD.map((l,i)=>`<label for="l${i}">${l}<input id="l${i}" data-l="${i}" enterkeyhint="next" value="${E(S.l[i])}"></label>`).join('');
+}
+
+// ---- events
+document.addEventListener('change',e=>{
+  const d=e.target.dataset;if(!d.c)return;
+  S.c[d.c]=e.target.checked;save();selectors();count();
+  if(e.target.checked&&full(S.t,G()))lightUp();
+});
+document.addEventListener('input',e=>{
+  const d=e.target.dataset,v=e.target.value;
+  if(d.l){S.l[d.l]=v;save()}
+  else if(e.target.id==='gs'){S.gs=v;$('gr').value=v;sec();save()}
+  else if(e.target.id==='gr'){S.gs=v;$('gs').value=v;sec();save()}
+});
+// Enter goes to the next field, as the phone keyboard's Next key does
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||!e.target.matches?.('#ld input'))return;
+  e.preventDefault();const f=[...document.querySelectorAll('#ld input')].filter(x=>x.offsetWidth),n=f[f.indexOf(e.target)+1];n?n.focus():e.target.blur();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.t){
+    const same=S.t===d.t;S.t=d.t;
+    if(d.g)stage(d.g);else if(!same){draw(1);scrollTo(0,0)}
+  }else if(d.g)stage(d.g);
+});
+const OCT='<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M8 1h10l7 7v10l-7 7H8l-7-7V8z" fill="#ff6257"/><path d="M6 11h14v4H6z" fill="#161213"/></svg>';
+$('stop').onclick=()=>{
+  const s=UI.sheet('Do not exit if any of these is true',`<ul class="rules">${STOP.map(x=>`<li>${OCT}<span>${x}</span></li>`).join('')}<li class="do"><b>${STAY}</b></li></ul><button class="wide" data-sfx="back">Close</button>`);
+  s.querySelector('.wide').onclick=()=>s.close();
+};
+UI.hold($('new'),()=>{
+  const bak={c:S.c,l:S.l,g:S.g};
+  S.c={};S.l={};S.g={};info();draw(1);
+  UI.toast('Ticks and load details cleared. Weights kept.',{act:'Undo',fn(){S.c=bak.c;S.l=bak.l;S.g=bak.g;info();draw(1)}});
+});
+
+// the Equipment page writes the same record
+addEventListener('storage',e=>{if(e.key!==KEY)return;try{const o=JSON.parse(e.newValue);if(o?.k){const t=S.t,g=S.g;S={...S,...o,t,g};selectors();if(items.length)states();else if(ticking())list();if(ticking())count()}}catch{}});
+info();draw();
+}</script></body></html>

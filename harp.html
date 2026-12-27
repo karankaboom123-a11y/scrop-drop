@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>HARP calculator</title>
+<meta name="claude:search" content="A drop map and high altitude release point (HARP) calculator for free-fall parachute training, HALO and HAHO. A dark night map fills the page. You drag the exit and the DZ, turn the run-in heading on a ring, slide down a height tape that shows the wind at each level, and see where the jumper would be. You enter winds by altitude, exit and opening heights and the run-in heading, and it works out drift, glide, forward throw and the release point, drawn to scale on a north-up plotting board. Black, maroon, bone and sand, with worked examples from the 1990s US manual FM 31-19 Appendix B.">
+<link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
+<script>if(!window.Phone&&!UI.hosted)document.write('<script src="webphone.js"><\/script>')</script><script src="runin.js"></script><script src="grid.js"></script><script src="zones.js"></script><script src="maps.js"></script>
+<style>
+/* ---- frame: the map is the page, instruments float on it ---- */
+html,body{height:100%;overflow:hidden}
+#frame{position:fixed;inset:0;overflow:hidden;background:#0b1015;--th:66px;--dh:230px;--panel:0px}
+#top{position:absolute;z-index:8;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#top h1{flex:1 0 100%;font-size:28px;pointer-events:none;text-shadow:0 0 6px #000,0 0 2px #000}
+#nav{flex:1 1 auto}
+#nav button{padding:6px 8px}
+#stage{position:absolute;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mbase,#mfx{pointer-events:none}
+#mcv{touch-action:none;cursor:grab}
+#mcv.hold{cursor:grabbing}
+#mcv:focus-visible{outline-offset:-4px}
+
+/* one line of advice under the screen keys */
+#mt{position:absolute;z-index:4;left:calc(var(--tw) + 40px);right:66px;top:calc(var(--th) + 2px);margin:0 auto;width:fit-content;max-width:420px;padding:8px 12px;font-size:16px;line-height:1.35;background:#120e0f;border-radius:3px;transition:opacity .3s,transform .3s var(--out);pointer-events:none}
+#mt.off{opacity:0;transform:translateY(-8px)}
+
+/* height tape: wind at every level, and a pointer for the way down */
+#frame{--tw:84px}
+#col{position:absolute;z-index:5;left:8px;top:var(--th);bottom:calc(var(--dh) + 64px);width:var(--tw);display:flex;flex-direction:column;gap:8px;transition:opacity .2s}
+#tape{position:relative;flex:1;min-height:0;background:#120e0f;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line),inset 0 8px 14px #0009;touch-action:none;cursor:ns-resize}
+#tape svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#tape text{font-family:var(--disp);font-weight:800;fill:var(--ink)}
+#bug{position:absolute;left:0;right:-24px;top:0;height:0;pointer-events:none;will-change:transform}
+#bug::before{content:"";position:absolute;left:1px;right:22px;top:-2px;height:4px;background:var(--act2)}
+#bug i{position:absolute;right:0;top:-16px;width:26px;height:32px;border-radius:3px;background:linear-gradient(transparent 14px,var(--act) 14px 18px,transparent 18px),var(--ink);box-shadow:0 3px 0 #000}
+#play{flex:none;min-height:46px;padding:6px;font-size:16px}
+#play svg{width:16px;height:16px;fill:currentColor}
+#flag{position:absolute;z-index:5;left:calc(var(--tw) + 40px);top:0;width:max-content;max-width:min(250px,calc(100% - var(--tw) - 110px));padding:9px 13px 10px;background:#120e0f;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);pointer-events:none;font-size:15px;line-height:1.35}
+#flag b{display:block;font:800 32px/1 var(--disp);font-variant-numeric:tabular-nums}
+#flag b small{font-size:20px}
+#flag span{display:block}
+#flag .air{color:var(--sky)}
+
+/* map keys on the right */
+#keys{position:absolute;z-index:5;right:8px;top:var(--th);display:grid;gap:9px;transition:opacity .2s}
+#keys button,#tools button{box-shadow:inset 0 1px 0 #ffffff1c,0 3px 0 #000,0 0 0 1px #000}
+#keys svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#keys button.icon{font:800 26px/1 var(--disp);display:grid;place-content:center;justify-items:center;gap:3px;width:56px;min-width:56px;min-height:52px;padding:4px 2px}#keys small{font:600 14px/1 var(--text);white-space:nowrap;letter-spacing:-.01em}
+#mfit{font-size:19px!important}
+#tools{position:absolute;z-index:5;left:8px;right:8px;bottom:calc(var(--dh) + 11px);display:flex;gap:8px;transition:opacity .2s}
+#tools button{padding:8px 10px;font-size:16px;flex:1 1 auto}
+#leg{position:absolute;z-index:3;right:10px;max-width:180px;text-align:end;bottom:calc(var(--dh) + 68px);pointer-events:none;font-size:14px;line-height:1.3;color:#cdc1b8;text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000;transition:opacity .2s}
+#leg .sc{display:grid;justify-items:end;gap:1px;margin-bottom:3px;color:var(--ink);font:800 18px/1 var(--disp)}
+#leg .sc i{height:8px;border:solid var(--ink);border-width:0 2px 2px;filter:drop-shadow(0 0 2px #000)}
+
+/* wind at one level, turned by hand */
+#we{position:absolute;z-index:7;left:8px;right:8px;bottom:calc(var(--dh) + 8px);height:206px;padding:8px 12px 10px;background:var(--plate);border-radius:4px;box-shadow:0 0 0 1px #000,0 14px 40px #000;display:grid;grid-template-columns:134px minmax(0,1fr);gap:4px 16px;animation:rise .24s var(--out)}
+#we header{grid-column:1/-1;display:flex;align-items:center;gap:6px;justify-content:space-between}
+#we h2{font-size:29px;text-align:center;flex:1}
+#we header button{width:44px;min-height:44px}
+#we .vn{display:block;width:134px}
+#we label{gap:2px;font-size:16px}
+/* the wind keys take the place of the tools, and the tape gets shorter, so the plan stays in view */
+#frame.wind #col{bottom:calc(var(--dh) + 224px)}
+#frame.wind :is(#play,#tools,#leg,#keys){display:none}
+#we input[type=number]{font:800 28px/1 var(--disp);text-align:center;padding:4px}
+.vn{touch-action:none;cursor:grab;border-radius:50%}
+.vn:active{cursor:grabbing}
+.vn text{font-family:var(--disp);font-weight:800;fill:var(--soft);text-anchor:middle}
+
+/* find a place */
+#pf{position:absolute;z-index:9;top:calc(100% + 8px);left:0;right:0;display:none;background:var(--deck);border-radius:4px;padding:12px;box-shadow:0 0 0 1px #000,0 18px 44px #000}
+#pf.on{display:block;animation:rise .24s var(--out)}
+#pf .in{display:flex;gap:8px}
+#pl{list-style:none;margin:10px 0 0;padding:0;max-height:42vh;overflow:auto}
+#pl:empty{display:none}
+#pl button{width:100%;justify-content:space-between;background:none;box-shadow:none;border-top:1px solid var(--line);border-radius:0;text-align:start;padding-inline:6px}
+#pl button:active{transform:none;background:var(--plate2)}
+#pl span,#pl p{font-weight:400;color:var(--soft);font-size:15px}
+#pl p{padding:10px 6px}
+#pn{font-size:15px;line-height:1.4;color:var(--soft);margin-top:10px}
+#mgps,#mgrid{margin-top:10px;width:100%}
+
+/* add a map picture */
+#cb{position:absolute;z-index:9;left:8px;right:8px;bottom:8px;max-width:520px;margin-inline:auto;background:var(--deck);border-radius:4px;box-shadow:0 0 0 1px #000,0 14px 40px #000;padding:14px 16px;display:grid;gap:10px}
+#frame.cal :is(#top,#col,#keys,#tools,#drawer,#leg,#flag,#we){visibility:hidden}
+#frame.cal :is(#mfx,#mt){visibility:hidden}
+#cb .n{font:800 28px/1 var(--disp)}
+.zl{display:grid;gap:10px}.zl button{width:100%}.zl .z{display:grid;justify-content:stretch;text-align:start;gap:3px;min-height:68px;padding:11px 16px}.zl .z b{font:800 26px/1.05 var(--disp)}.zl .z span{font-weight:400;font-size:16px;line-height:1.35;color:var(--soft)}
+.zf{display:grid;gap:12px}.zf label{display:grid;gap:5px;color:var(--soft);font-size:16px}.zf input{width:100%;min-height:50px}.zf .co{font:800 30px/1.1 var(--disp);user-select:text;-webkit-user-select:text}.zf .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.zf .wide{width:100%}.zf .w{color:#ffe2ab;font-size:16px;line-height:1.4}
+
+/* ---- drawer: verdict, live figures, controls ---- */
+#drawer{position:absolute;z-index:6;left:0;right:0;bottom:0;background:var(--deck);border-radius:8px 8px 0 0;box-shadow:inset 0 1px 0 #ffffff26,0 -10px 34px #000a;display:flex;flex-direction:column;will-change:transform}
+#dh{flex:none;touch-action:none;padding:0 14px 8px;user-select:none;-webkit-user-select:none;cursor:grab}
+#grip{display:flex;width:100%;min-height:26px;padding:0;background:none!important;box-shadow:none!important;transform:none!important}
+#grip{position:relative}#grip::after{content:"";position:absolute;inset:-6px 0 -12px}
+#grip::before{content:"";width:72px;height:10px;background:repeating-linear-gradient(#8d7d7a 0 2px,transparent 2px 4px)}
+#vd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center}
+#vd .lights{display:grid;gap:3px;padding:5px;background:#000;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line)}
+#vd .lights .lamp{width:12px;height:12px}
+#vd h2{font-size:clamp(25px,7.6vw,33px)}
+#vd .pc{font:800 44px/.9 var(--disp);text-align:end}
+#vd .pc small{display:block;font-size:18px;line-height:.9;color:var(--soft)}
+#vd p{grid-column:1/-1;margin-top:5px;font-size:15px;line-height:1.35;min-height:61px;align-content:start}
+#vd p em{font-style:normal;color:var(--soft)}
+#fig{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 10px;margin:8px 0 10px;padding-top:8px;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 8px) 0 0/100% 5px no-repeat}
+#fig div{display:grid;font-size:14px;line-height:1.25;color:var(--soft);white-space:nowrap}
+#fig b{font:800 27px/1 var(--disp);color:var(--ink);font-variant-numeric:tabular-nums;margin-block:2px 1px}
+#fig.way b{color:var(--sand)}
+#flag:not(:has(span)){left:calc(var(--tw) + 34px);padding:6px 10px}
+#sg button{padding:6px 4px;font-size:15px;gap:4px}
+#sg .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:50%;background:var(--stop);color:#1d0604;font:800 16px/1 var(--disp)}
+#body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 14px 0}
+#body>div{padding-bottom:22px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;margin-top:12px}
+.g2 .full{grid-column:1/-1}
+.cell{display:grid;gap:4px;align-content:end;font-size:16px}
+.cell label{line-height:1.25}
+.stp{display:grid;grid-template-columns:44px minmax(0,1fr) 44px}
+.stp input{font:800 27px/1 var(--disp);text-align:center;padding:4px 2px;border-radius:0;min-height:48px;scroll-margin:120px}
+.stp button{padding:0;font:800 26px/1 var(--disp);min-height:48px}
+.stp button:first-child{border-radius:3px 0 0 3px}
+.stp button:last-child{border-radius:0 3px 3px 0}
+.thr{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:4px 14px;align-items:center;font-size:16px}
+.thr label{grid-column:1/-1}
+.thr input[type=number]{font:800 29px/1 var(--disp);text-align:center}
+#mp .note,#nums .note{font-size:15px;line-height:1.4;margin-top:12px}
+#acs button{font-size:16px;padding:6px 8px}
+.kt{display:grid;grid-template-columns:minmax(0,1fr) 84px 22px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.kt label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.kt input[type=number]{text-align:center;min-height:44px;font:800 22px/1 var(--disp)}
+.wt{position:relative;height:30px;margin-top:8px;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px calc(100%/12)) 0 100%/100% 8px no-repeat,#000;border-radius:3px;overflow:hidden}
+.wt i{position:absolute;left:0;top:4px;height:14px;width:100%;transform-origin:0 50%;background:var(--sand);transition:transform .3s var(--out)}
+.wt i.over{background:var(--stop)}
+.wt b{position:absolute;left:85%;top:0;bottom:0;width:3px;background:var(--ink)}
+.lift{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:start;margin-top:8px;font-size:15px}
+.lift div{display:flex;flex-wrap:wrap;gap:3px;padding-top:3px}
+.lift i{width:11px;height:15px;border-radius:2px 2px 0 0;box-shadow:inset 0 0 0 1px var(--edge)}
+.lift i.s0{background:var(--ink);box-shadow:none}
+.lift i.s1{background:var(--sand);box-shadow:none}
+#mf{margin:6px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto}
+#mf dt,#mf dd{margin:0;padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+#mf dt:first-of-type,#mf dt:first-of-type+dd{border:0}
+#mf dd{font:800 21px/1.2 var(--disp);text-align:end;padding-inline-start:12px}
+.key{display:grid;gap:8px;margin-top:14px;font-size:15px;color:var(--soft)}
+.key span{display:flex;gap:10px;align-items:center}
+.key i{flex:none;width:20px;height:20px;border-radius:50%;border:2.5px solid var(--go);background:#5bcb8826}
+.key i.b{border:2.5px dashed var(--sky);background:none}
+.key i.w{border:0;border-radius:0;height:2px;background:var(--sky)}
+#mc{list-style:none;margin:6px 0 0;padding:0}
+#mc li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);line-height:1.35}
+#mc li:first-child{border:0}
+#mc li::before{width:24px;height:24px;display:grid;place-items:center;font:800 19px/1 var(--disp);content:"✓";color:var(--go)}
+#mc .k1::before{content:"!";background:var(--waitbg);color:var(--wait);border-radius:3px}
+#mc .k2{font-weight:600;color:var(--stop)}
+#mc .k2::before{content:"✕";background:var(--stopbg);color:#ffd9d4;border-radius:3px}
+#body .acts{margin-top:18px}
+#body .acts button{flex:1 1 150px}
+.foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:grid;gap:6px;font-size:15px;line-height:1.4}
+.foot p:first-child{font-weight:600;font-size:16px}
+/* controls open: the map keeps only the plan, the verdict its short form */
+#frame:not(.peek) #vds span{display:none}
+#frame:not(.peek) #vds{min-height:0}
+#frame:not(.peek) :is(#col,#keys,#tools,#leg,#flag,#we,#mt){opacity:0;visibility:hidden}
+
+/* ---- the four paper-method screens ---- */
+#desk{position:absolute;inset:0;z-index:5;overflow:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(var(--th) + 10px) 0 30px;animation:desk .26s var(--out)}
+@keyframes desk{from{opacity:0;transform:translateY(16px)}}
+#frame:not(.map) #top{left:0;right:0;top:0;padding:calc(8px + env(safe-area-inset-top,0px)) 8px 8px;background:var(--bg);pointer-events:auto}
+#hd{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 28px;align-items:end}
+#hd>.seg{order:-1}
+#hd .ans{font:800 clamp(46px,13vw,104px)/.86 var(--disp);font-variant-numeric:tabular-nums;margin-block:6px 4px}
+#hd .ans span+span{color:var(--sand)}
+#hd .seg{align-self:start}
+#hd .seg button{min-width:78px}
+#ans2{font-size:16px}
+#ra{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;margin-top:14px;padding:12px 14px;background:var(--waitbg);border-radius:3px;font-size:16px;line-height:1.4}
+#ra .lamp{margin-top:4px}
+#ra p{max-width:none}
+#ans2{max-width:none}
+.sec{padding-top:26px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:18px 14px;margin-top:16px}
+#hero{display:grid;grid-template-columns:minmax(0,1fr);gap:18px 44px;margin-top:14px;align-items:center}
+#plot{display:block;width:100%;height:min(104vw,560px)}
+#mine{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px}#mine[hidden]{display:none}#mine p:empty{display:none}#mine button{flex:0 1 auto}
+#own .col>h2,#own .col>p{display:none}#os{background:var(--plate);border-radius:4px;padding:14px 16px;margin-top:14px}#os b{font:800 26px/1.1 var(--disp)}#os ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px}
+#rel{display:block;width:100%;max-width:900px;height:350px;margin-top:14px;border-radius:4px;background:#17120f}
+#plot text{font-family:var(--text);font-weight:600}
+#plot .lg{transition:opacity .2s,stroke-width .2s}
+#legs{list-style:none;margin:0;padding:0}
+#legs button{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:12px;width:100%;text-align:start;background:none;box-shadow:none;border-top:1px solid var(--line);border-radius:0;padding:10px 4px;min-height:54px}
+#legs button:active{transform:none}
+#legs button[aria-pressed=true]{background:var(--plate2);color:var(--ink);box-shadow:none;transform:none}
+#legs i{width:16px;height:5px}
+#legs b{font:800 25px/1 var(--disp);white-space:nowrap}
+#wl{margin:10px 0 0;padding:0;list-style:none;max-width:90ch}
+#wl li{padding:9px 0;border-top:1px solid var(--line)}
+#wl .r{color:var(--wait);font-weight:600}
+#wl .r.no{color:var(--stop)}
+ol.s{padding-left:24px;max-width:75ch;margin:8px 0}
+ol.s li{margin:9px 0;padding-left:4px}
+code{font:600 16px/1.4 var(--text);background:#000;padding:2px 7px;border-radius:3px}
+#formulas p+p{margin-top:10px}
+
+/* winds */
+#wtwo{display:grid;grid-template-columns:minmax(0,1fr);gap:30px 52px;padding-top:26px}
+.loc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.loc label{font-size:16px}
+#wm{font-weight:600;margin-top:10px}
+#wm:empty{display:none}
+#wm.r{color:var(--stop)}
+#tb{list-style:none;margin:10px 0 14px;padding:0;columns:2;column-gap:26px}
+#tb li{display:grid;grid-template-columns:1fr 26px 44px 46px;gap:2px;align-items:center;padding:5px 0;border-top:1px solid var(--line);break-inside:avoid;font-variant-numeric:tabular-nums;font-size:16px}
+#tb svg{width:22px;height:22px}
+#tb b,#tb i{text-align:end;font-style:normal}
+#tb i{color:var(--sky);font-weight:600}
+@media(max-width:420px){#tb{column-gap:16px}#tb li{grid-template-columns:1fr 22px 38px 42px;font-size:15px}}
+#winds{margin-top:12px}
+.wh,.wr{display:grid;grid-template-columns:minmax(0,1.15fr) 52px minmax(0,.8fr) minmax(0,.85fr) 44px;gap:7px;align-items:center}
+.wh{font-size:15px;color:var(--soft);padding-bottom:4px}
+.wh span{text-align:center}
+.wr{position:relative;isolation:isolate;padding:3px 0;border-top:1px solid var(--line)}
+.wr .wb{position:absolute;z-index:-1;inset:0;transform-origin:0 50%;background:#1c2a35;transition:transform .25s var(--out)}
+.wr input{font:800 23px/1 var(--disp);text-align:center;padding:4px;min-height:46px}
+.wr .vn{width:52px;height:52px;display:block}
+.wr button{background:none;box-shadow:none;padding:0;width:44px;font-size:20px;color:var(--soft)}
+
+/* examples: each key shows its own plot */
+#exs{display:grid;gap:12px;margin-top:14px}
+#exs button{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;text-align:start;padding:10px 14px 10px 10px;justify-content:start}
+#exs svg{width:104px;height:104px;background:#0b0809;border-radius:3px}
+#exs b{display:block;font:800 26px/1.05 var(--disp)}
+#exs span{font-weight:400}
+#exs button[aria-pressed=true] svg{background:#171011}
+
+/* map types */
+.lay{display:grid;gap:8px}
+.lay button{display:grid;justify-content:stretch;text-align:start;gap:3px;padding:12px 16px}
+.lay span{font-weight:400;font-size:15px;color:var(--soft)}
+.lay [aria-pressed=true] span{color:#4a3f3a}
+
+@media(min-width:700px){#hd{grid-template-columns:minmax(0,1fr) auto}#hd>.seg{order:0}#exs{grid-template-columns:repeat(3,minmax(0,1fr))}#exs button{grid-template-columns:minmax(0,1fr)}#exs svg{width:100%;height:170px}}
+@media(min-width:860px){#hero{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}#wtwo{grid-template-columns:repeat(2,minmax(0,1fr))}#wtwo>.col{order:-1}}
+
+/* ---- wide: the drawer becomes a side panel ---- */
+@media(min-width:860px),(min-width:600px) and (max-height:520px){
+  #frame{--panel:clamp(300px,31vw,410px);--tw:112px}
+  #frame.map #top,#stage{right:var(--panel)}
+  #frame.map #top{right:calc(var(--panel) + 12px)}
+  #top{left:12px;right:12px;top:12px;flex-wrap:nowrap}
+  #top h1{flex:none;padding-inline:4px 8px}
+  #nav{flex:0 1 auto}
+  #nav button{padding-inline:15px}
+  #drawer{left:auto;right:0;top:0;width:var(--panel);border-radius:0;box-shadow:inset 1px 0 0 #ffffff1c,-10px 0 34px #0009;transform:none!important;height:auto!important;overflow:auto}
+  #grip{display:none}
+  #dh{padding:18px 20px 6px;touch-action:auto;cursor:auto;user-select:auto;-webkit-user-select:auto}
+  #vd .pc{font-size:54px}
+  #vd h2{font-size:clamp(26px,2.5vw,34px)}
+  #body{overflow:visible;flex:none;padding-inline:20px}
+  #col{left:12px;bottom:14px}
+  #keys{right:12px}
+  #tools{left:calc(var(--tw) + 44px);right:12px;bottom:17px;justify-content:center}
+  #tools button{flex:0 0 auto;padding-inline:18px;font-size:17px}
+  #leg{right:14px;bottom:78px;max-width:290px}
+  #drawer{scrollbar-width:thin}
+  #sg button{font-size:16px;padding-inline:8px}
+  #sg [data-sd=chk]{display:none}
+  #mc{display:block!important;margin-top:18px;border-top:1px solid var(--line)}
+  #flag{left:calc(var(--tw) + 46px)}
+  #we{left:calc(var(--tw) + 46px);right:auto;bottom:auto;top:var(--th);width:264px;height:auto;display:block;padding-bottom:14px}
+  #we .vn{width:200px;margin:6px auto 8px}
+  #frame.wind #col{bottom:14px}
+  #frame.wind #play{display:inline-flex}
+  #frame.wind #tools{display:flex}
+  #frame.wind #leg{display:block}
+  #frame.wind #keys{display:grid}
+}
+@media(min-width:1100px){
+  #sk{display:none}
+  #pf{position:relative;top:0;display:block;flex:1 1 200px;padding:0;background:none;box-shadow:none;animation:none!important;max-width:480px}
+  #pf .in{background:#000;padding:4px;border-radius:4px}
+  #pf .in button{min-height:46px}
+  #pf input{min-height:46px}
+  #pd{display:none;position:absolute;top:calc(100% + 6px);left:0;right:0;background:var(--deck);border-radius:4px;padding:4px 14px 14px;box-shadow:0 0 0 1px #000,0 18px 44px #000}
+  #pf.on #pd{display:block}
+}
+@media(max-width:599px){#keys #mzi,#keys #mzo{display:none}#leg{right:66px}}
+@media(max-width:599px) and (max-height:810px){#keys{gap:5px}}
+@media(min-width:600px) and (max-width:859px),(min-width:860px) and (max-height:640px){#keys{grid-template-columns:auto auto}#mt{right:126px}#leg{right:126px}}
+/* short phones: the page name goes, the map keys pair up, the figures lose their third line */
+@media(max-width:599px) and (max-height:760px){#top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#keys{grid-template-columns:auto auto}#vd p{min-height:0;margin-top:2px}#fig{margin:6px 0 8px;padding-top:6px}#fig i{display:none}#dh{padding-bottom:6px}#mt{top:auto;right:8px;bottom:calc(var(--dh) + 64px)}}
+@media(min-width:600px) and (max-height:520px){#top h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#mt{right:126px}#fig{grid-template-columns:auto auto}#vd p{min-height:0}#col{bottom:8px}#tools{bottom:11px}#keys{grid-template-columns:auto auto}}
+</style></head><body>
+<div id="frame" class="map peek">
+  <header id="top">
+    <h1 class="solo">HARP calculator</h1>
+    <nav id="nav" class="seg" aria-label="Screens"><button data-v="map">Map</button><button data-v="res">Result</button><button data-v="jmp">Jump</button><button data-v="win">Winds</button><button data-v="ex">Examples</button><button data-v="cls">Class</button></nav>
+    <form id="pf" role="search" data-view="map">
+      <div class="in"><input id="pq" type="search" autocomplete="off" placeholder="Town, 28.60, 77.20 or a map link" aria-label="Find a place"><button>Find</button></div>
+      <div id="pd"><ul id="pl"></ul><button type="button" id="mgrid">Map grid reference (ESM or DSM)</button><button type="button" id="mgps" hidden>My location</button><p id="pn"></p></div>
+    </form>
+  </header>
+
+  <section id="stage" data-view="map" aria-label="Drop map">
+    <canvas id="mbase" aria-hidden="true"></canvas><canvas id="mfx" aria-hidden="true"></canvas>
+    <canvas id="mcv" role="img" tabindex="0" aria-label="Map with the exit point, the DZ, the area you can exit from and the area you can reach. Arrow keys move the exit or the DZ, whichever is selected. Plus and minus zoom. Comma and full stop turn the run-in."></canvas>
+    <p id="mt" class="off" role="status"></p>
+    <div id="col">
+      <div id="tape" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height on the way down, with the wind at each level. Enter opens the wind at this height"><div id="bug"><i></i></div><svg id="tsv" aria-hidden="true"></svg></div>
+      <button id="play" data-sfx="" aria-label="Play the way down"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1l11 7-11 7z"/></svg><span>Play</span></button>
+    </div>
+    <div id="flag" hidden></div>
+    <div id="keys">
+      <button class="icon" id="sk" aria-label="Find a place" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><small>Find</small></button>
+      <button class="icon" id="loc" aria-label="Use my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg><small>Me</small></button>
+      <button class="icon" id="dzk" aria-label="Drop zones"><svg viewBox="0 0 24 24"><path d="M4 8l9-4 7 6-4 10-11-2z"/><path d="M9 11l6 4M15 11l-6 4"/></svg><small>Zones</small></button>
+      <button class="icon" id="gm" aria-label="Open in Google Maps, Apple Maps or Google Earth"><svg viewBox="0 0 24 24"><path d="M12 21.500C8 16.500 5.500 13.500 5.500 9.500a6.500 6.500 0 0 1 13 0C18.500 13.500 16 16.500 12 21.500Z"/><circle cx="12" cy="9.500" r="2.200"/></svg><small>Open in</small></button>
+      <button class="icon" id="ml" aria-label="Map type"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM4 12.500l8 4.500 8-4.500M4 16.500l8 4.500 8-4.500"/></svg><small>Map</small></button>
+      <button class="icon" id="mzi" aria-label="Zoom in">+</button><button class="icon" id="mzo" aria-label="Zoom out">−</button><button class="icon" id="mfit" aria-label="Show everything">Fit</button>
+    </div>
+    <div id="leg"><div class="sc"><span id="sct"></span><i id="scb"></i></div><div id="cr"></div></div>
+    <div id="tools"><button data-tl="rel">Place exit</button><button data-tl="dz">Place DZ</button><button id="mb" class="go">Best exit point</button></div>
+    <div id="we" role="dialog" aria-label="Wind at this height" hidden></div>
+    <div id="cb" hidden></div>
+    <input id="mf0" type="file" accept="image/*" hidden>
+  </section>
+
+  <aside id="drawer" data-view="map" aria-label="Plan">
+    <div id="dh">
+      <button id="grip" data-sfx="" aria-expanded="false" aria-controls="body" aria-label="Show the controls"></button>
+      <div id="vd" role="status"><span class="lights" aria-hidden="true"><i class="lamp" id="lr"></i><i class="lamp" id="ly"></i><i class="lamp" id="lg"></i></span><h2 id="vdt"></h2><div class="pc" id="vdp"></div><p id="vds"></p></div>
+      <div id="fig"></div>
+      <div id="sg" class="seg" role="group" aria-label="Plan details"><button data-sd="air">Aircraft</button><button data-sd="men">Jumpers</button><button data-sd="can">Canopy</button><button data-sd="num">Numbers</button><button data-sd="chk">Checks<span id="cn"></span></button></div>
+    </div>
+    <div id="body"><div>
+      <div id="mp"></div>
+      <div id="nums" hidden><dl id="mf"></dl><div class="key"><span><i></i>Exit anywhere here to reach the DZ</span><span><i class="b"></i>Where you can reach from this exit</span><span><i class="w"></i>Moving lines: the wind at the height on the tape</span></div></div>
+      <ul id="mc" hidden></ul>
+      <div class="row acts"><button class="go" data-own>Fill in my own data</button><button id="mw">Get or change winds</button><button id="mpic">Add a map picture</button></div>
+      <div class="foot"><p>Training and planning aid. A qualified jumpmaster must work the HARP independently and approve it.</p><p class="note">Do not enter classified or real operational details. Entries stay in this browser only.</p></div>
+    </div></div>
+  </aside>
+
+  <main id="desk" hidden>
+    <div class="w">
+      <div id="hd"><div><p>From the desired impact point (DIP), the HARP is</p><div class="ans"><span id="ans"></span> <span id="ansb"></span></div><p id="ans2"></p></div><div class="seg" role="group" aria-label="Type of jump"><button id="mh" aria-pressed="true">HALO</button><button id="ma" aria-pressed="false">HAHO</button></div></div>
+      <div id="mine"><p id="exb"></p><button class="go" data-own>Fill in my own data</button></div>
+      <div id="ra"><span class="lamp y" aria-hidden="true"></span><p id="rat"></p></div>
+
+      <div data-view="own" id="own">
+        <section class="sec"><h2 tabindex="-1" id="oh">1. HALO or HAHO</h2><div class="seg" role="group" aria-label="Type of jump" style="margin-top:14px"><button data-mo="halo">HALO</button><button data-mo="haho">HAHO</button></div><p class="note" id="om" style="margin-top:10px"></p></section>
+        <section class="sec"><h2>2. Heights and stick</h2><div class="g" id="of"></div></section>
+        <section class="sec"><h2>3. Winds</h2><p class="note" id="ow0" style="margin-top:6px"></p><div id="ow"></div><div class="row" style="margin-top:14px"><button id="ofc">Get a forecast instead</button></div></section>
+        <section class="sec"><h2>4. Line of run</h2><div class="g" id="ol"></div><div class="row" style="margin-top:14px"><button id="oi">Set it into the wind</button></div></section>
+        <section class="sec"><h2>Your HARP</h2><div id="os"></div><div class="row" style="margin-top:14px"><button id="og" class="go">Show my result</button><button id="oz">Start empty</button></div><p class="note" id="ok" style="margin-top:14px"></p></section>
+      </div>
+
+      <div data-view="res">
+        <div id="hero"><svg id="plot" role="img" aria-label="Plot of the release point, north up"></svg><div><ol id="legs"></ol><div class="row" style="margin-top:14px"><button id="copy">Copy result</button><span id="msg" role="status"></span></div></div></div>
+        <section class="sec" id="rels"><h2>Release diagram</h2><canvas id="rel" role="img"></canvas><p class="note" id="reln" style="margin-top:8px"></p></section>
+        <section class="sec"><h2>Check before you use it</h2><ul id="wl"></ul></section>
+        <details style="margin-top:14px"><summary>Working, step by step</summary><ol class="s" id="work"></ol></details>
+      </div>
+
+      <section class="sec" data-view="jmp"><h2>Jump details</h2><div class="seg" role="group" aria-label="Method" style="margin-top:14px;width:fit-content;max-width:100%"><button data-way="n">Class notes, RA-1</button><button data-way="fm">Manual, FM 31-19</button></div><div class="g" id="in"></div></section>
+
+      <div id="wtwo" data-view="win">
+        <section><h2>Get winds for a place</h2>
+          <div class="loc"><label for="la">Latitude<input id="la" type="number" step="any" inputmode="text" placeholder="17.60"></label><label for="lo">Longitude<input id="lo" type="number" step="any" inputmode="text" placeholder="78.40"></label><label for="el">Ground, ft<input id="el" type="number" inputmode="numeric" placeholder="auto"></label></div>
+          <div class="row" style="margin-top:12px"><button id="gps" hidden>Use my location</button><button id="get" class="go">Get winds</button></div>
+          <p id="wm" role="status"></p>
+          <p class="note" style="margin-top:10px;font-size:16px">The forecast comes from Open-Meteo, a public weather service abroad, which receives the location you enter. In the Android app, the satellite, street and terrain maps also send the area you look at to map servers. The built-in world map sends nothing. Do not use a real operational location.</p>
+          <div id="man" hidden><ol class="s"><li><a id="lnk" class="btn go" target="_blank" rel="noopener noreferrer">Open the forecast</a></li><li>A page full of numbers opens. Select all of it and copy.</li><li>Come back and paste it below.</li></ol></div>
+          <label for="ps" style="margin-top:18px">Paste a forecast, or type winds<small>One per line: height above ground in feet, direction, knots. Any heights will do.</small><textarea id="ps" rows="3" placeholder="3000, 270, 18"></textarea></label>
+          <div id="fc" hidden style="margin-top:26px"><h2>Wind every 1,000 ft</h2><div id="hrl" style="margin-top:10px"><label for="hr">Time at that place<select id="hr"></select></label><input id="hrs" type="range" min="0" step="1" aria-label="Move through the hours of the forecast"></div><p class="note" id="gl" style="margin-top:6px"></p><ul id="tb"></ul><div class="row"><button id="fill" class="go">Fill HARP with these winds</button><button id="cpw">Copy</button></div></div>
+        </section>
+        <section class="col"><h2>Winds in the HARP</h2><p class="note" style="margin-top:6px">Feet above ground, knots, and where the wind blows from, true. Leave out surface wind. Turn an arrow with your finger to change its direction.</p><p id="wsum" hidden></p><div id="winds"></div><div class="row" style="margin-top:14px"><button id="mk">Make rows for these heights</button><button id="ad">Add a row</button></div></section>
+      </div>
+
+      <section class="sec" data-view="ex"><h2>Worked examples</h2><p class="note" style="margin-top:6px">From the class notes for the RA-1, and from FM 31-19, Appendix B, for older canopies. Loading one replaces what you typed.</p><div id="exs"></div><p id="exn" style="margin-top:16px"></p>
+        <details style="margin-top:16px" id="formulas"><summary>Formulas used</summary><h3>Class notes, RA-1 and Hi-5</h3><p><b>Drift (HALO):</b> <code>D = K × A × V</code>, meters. K is 3 in free fall and 25 under canopy, A is thousands of feet, V is average knots.</p><p><b>Standoff (HAHO):</b> <code>D = (A − SF) × (22.6 + V) ÷ 36</code>, nautical miles. Multiply by 1.85 for kilometers, then round down to a whole kilometer.</p><p><b>True speed:</b> <code>TAS = IAS + (IAS × 1.75 ÷ 100) × A</code></p><p><b>Dispersion:</b> <code>true speed in m/s × (jumpers − 1) × seconds between jumpers</code></p><p><b>Forward throw:</b> 150 m up to 150 km/h true, 300 m above that.</p><p><b>Release point (HAHO):</b> <code>standoff − (dispersion + forward throw)</code>. It is where the 1st jumper exits, nearest the DZ. The aircraft flies away from the DZ.</p><h3 style="margin-top:20px">Manual, FM 31-19, older canopies</h3><p><b>Glide (HAHO):</b> <code>D = (A − SF) × (V + 20.8) ÷ 48</code></p><p><b>Stick:</b> <code>jumpers ÷ 2 × 50 m</code>, plotted back along the line of flight, then forward throw, 300 m.</p><p>Winds that change direction by 90 degrees or more are worked out as separate legs (doglegs).</p></details>
+      </section>
+
+      <section data-view="cls" id="cls" aria-label="Class" style="--rt:-10px"></section>
+
+      <div class="foot" style="margin-top:30px"><p>Training and planning aid. A qualified jumpmaster must work the HARP independently and approve it.</p><p class="note">Do not enter classified or real operational details. Entries stay in this browser only.</p></div>
+    </div>
+  </main>
+</div>
+<script>
+//WIND
+const Wind=(()=>{const R=Math.PI/180,LV=[1000,975,950,925,900,850,800,700,600,500,400,300,250];
+const url=(la,lo)=>`https://api.open-meteo.com/v1/forecast?latitude=${(+la).toFixed(2)}&longitude=${(+lo).toFixed(2)}&hourly=wind_speed_10m,wind_direction_10m,${LV.map(p=>`wind_speed_${p}hPa,wind_direction_${p}hPa,geopotential_height_${p}hPa`).join(',')}&wind_speed_unit=kn&timeformat=unixtime&timezone=auto&forecast_days=3`;
+// levels {z ft above ground, v knots, d from}. Speed and direction are blended as arrows, so 350 and 010 give 360
+function table(L,top=20000){L=L.filter(l=>[l.z,l.v,l.d].every(Number.isFinite)&&l.z>=0).map(l=>({z:l.z,u:-l.v*Math.sin(l.d*R),w:-l.v*Math.cos(l.d*R)})).sort((a,b)=>a.z-b.z);const o=[];if(!L.length)return o;for(let a=1000;a<=top;a+=1000){const i=L.findIndex(l=>l.z>=a);if(i<0||(i===0&&L[0].z-a>500))continue;const b=L[i],c=L[Math.max(0,i-1)],f=b.z>c.z?(a-c.z)/(b.z-c.z):0,u=c.u+(b.u-c.u)*f,w=c.w+(b.w-c.w)*f;o.push({a,v:Math.round(Math.hypot(u,w)),d:Math.round((Math.atan2(-u,-w)/R+360)%360)||360})}return o}
+function levels(j,i,elev){const h=j.hourly,g=elev??j.elevation??0,L=[],n=x=>x==null?NaN:+x;L.push({z:33,v:n(h.wind_speed_10m?.[i]),d:n(h.wind_direction_10m?.[i])});for(const p of LV)L.push({z:(n(h[`geopotential_height_${p}hPa`]?.[i])-g)*3.28084,v:n(h[`wind_speed_${p}hPa`]?.[i]),d:n(h[`wind_direction_${p}hPa`]?.[i])});return L.filter(l=>l.z>=33)}
+function parse(t){t=String(t).trim();const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a>=0&&b>a){let j;try{j=JSON.parse(t.slice(a,b+1))}catch{throw Error('Only part of the forecast was copied. Select all of it and copy again.')}if(j.error)throw Error('The weather service said: '+String(j.reason||'no data').slice(0,140));if(!j.hourly?.time?.length)throw Error('This is not a wind forecast I can read.');return{j}}
+ const L=[];for(const l of t.split(/\n/)){const m=l.replace(/(\d),(?=\d{3}\b)/g,'$1').match(/-?\d+(\.\d+)?/g);if(m&&m.length>=3){const[z,d,v]=m.map(Number);if(z>=0&&z<=45000&&d>=0&&d<=360&&v>=0&&v<=250)L.push({z,d,v})}}if(!L.length)throw Error('No winds found. Write one height per line: height in feet, direction, knots.');return{L}}
+const near=(j,now=Date.now()/1000)=>{let k=0;j.hourly.time.forEach((t,i)=>{if(Math.abs(t-now)<Math.abs(j.hourly.time[k]-now))k=i});return k};
+const label=(j,i)=>new Date((j.hourly.time[i]+(j.utc_offset_seconds||0))*1000).toLocaleString('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+return{url,table,levels,parse,near,label}})();
+//WINDSTOP
+//PLAN
+const Plan=(()=>{const FT=.3048,KT=.514444,R=Math.PI/180,sig=h=>Math.pow(Math.max(.05,1-2.25577e-5*h),4.2559),add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k],len=a=>Math.hypot(a[0],a[1]),dir=d=>[Math.sin(d*R),Math.cos(d*R)],az=a=>(Math.atan2(a[0],a[1])/R+360)%360;
+// winds: rows {a ft AGL, v kt, d from}; returns the air's movement [east,north] m/s at a height in m above ground
+function winds(rows){const L=rows.map(r=>({z:+r.a*FT,v:r.v===''||r.v==null?NaN:+r.v,d:r.d===''||r.d==null?NaN:+r.d})).filter(r=>r.z>0&&Number.isFinite(r.v+r.d)).sort((a,b)=>a.z-b.z).map(r=>({z:r.z,w:dir(r.d).map(q=>-q*r.v*KT)}));const f=h=>{if(!L.length)return[0,0];if(h<=L[0].z)return L[0].w;const n=L.length-1;if(h>=L[n].z)return L[n].w;let i=1;while(L[i].z<h)i++;const a=L[i-1],b=L[i],u=(h-a.z)/(b.z-a.z);return[a.w[0]+(b.w[0]-a.w[0])*u,a.w[1]+(b.w[1]-a.w[1])*u]};f.n=L.length;f.top=L.length?L[L.length-1].z:0;return f}
+// free fall and opening: point mass with drag that thins with height. v0 = aircraft movement over the ground
+function fall(o,W,v0){let x=0,y=0,h=o.exit,vx=v0[0],vy=v0[1],vz=0,t=0,tp=0;const g=9.81,dt=.05,T0=50*Math.sqrt(o.auw/120);let phase=h<=o.open+1?1:0,ft=0;
+ for(let i=0;i<20000&&h>0;i++){if(!phase&&h<=o.open){phase=1;ft=t}if(phase){tp+=dt;if(tp>4)break}const vt=phase?T0*Math.pow(7/T0,Math.min(1,tp/3.5)):T0,w=W(h),rx=vx-w[0],ry=vy-w[1],s=Math.hypot(rx,ry,vz),k=g*sig(h+o.elev)/(vt*vt)*s;vx-=k*rx*dt;vy-=k*ry*dt;vz+=(-g-k*vz)*dt;x+=vx*dt;y+=vy*dt;h+=vz*dt;t+=dt}
+ return{d:[x,y],h,t,ff:ft}}
+// canopy: airspeed at sea level grows with the square root of weight; glide does not change with height
+const speed=o=>o.v0*KT*Math.sqrt(o.auw/o.vw);
+function drift(o,W,from,to){let d=[0,0],t=0;const n=Math.max(1,Math.ceil((from-to)/15)),dh=(from-to)/n,s0=speed(o)/o.glide,tr=[[from,0,0,0]];if(from<=to)return{d,t,tr};for(let i=0;i<n;i++){const h=from-(i+.5)*dh,dt=dh/(s0/Math.sqrt(sig(h+o.elev)));d=add(d,W(h),dt);t+=dt;tr.push([from-(i+1)*dh,d[0],d[1],t])}return{d,t,tr}}
+function solve(o){const W=winds(o.winds),tk=dir(o.run),we=W(o.exit),air=o.tas*KT/Math.sqrt(sig(o.exit+o.elev))*(o.ias?1:0)+(o.ias?0:o.tas*KT),tail=we[0]*tk[0]+we[1]*tk[1],cr=we[0]*tk[1]-we[1]*tk[0],gs=Math.max(5,Math.sqrt(Math.max(0,air*air-cr*cr))+tail),v0=[tk[0]*gs,tk[1]*gs],F=fall(o,W,v0),res=Math.min(o.res,F.h),D=drift(o,W,F.h,res),rad=o.glide*Math.max(0,F.h-res),gap=gs*o.gap,L=gap*Math.max(0,o.n-1),off=add(F.d,D.d);
+ const lar=[o.dz[0]-off[0],o.dz[1]-off[1]];// exit points from which one jumper reaches the DZ: circle at lar, radius rad
+ const J=k=>{const ex=add(o.rel,tk,gap*k),op=add(ex,F.d),c=add(op,D.d),miss=len(add(o.dz,c,-1)),m=rad-miss;let ah=null,path=null,hd=null;const need=h=>{const q=drift(o,W,F.h,h),a=add(add(o.dz,op,-1),q.d,-1);return{a,q,ok:o.glide*(F.h-h)>=len(a)}};if(need(0).ok){let lo=0,hi=F.h;for(let i=0;i<22;i++){const z=(lo+hi)/2;need(z).ok?lo=z:hi=z}const f=need(lo),u=len(f.a)?[f.a[0]/len(f.a),f.a[1]/len(f.a)]:[0,1];ah=lo;hd=az(u);path=f.q.tr.map(p=>{const s=o.glide*(F.h-p[0]);return[op[0]+p[1]+u[0]*s,op[1]+p[2]+u[1]*s,p[0]]})}return{ex,op,c,miss,m,ah,hd,path}};
+ const a=J(0),b=J(Math.max(0,o.n-1)),best=add(lar,tk,-L/2);
+ // chance: repeat with believable errors in wind, glide and release point
+ let sd=12345;const rn=()=>{sd=(sd*1103515245+12345)%2147483648;return(sd+.5)/2147483648},N=()=>Math.sqrt(-2*Math.log(rn()))*Math.cos(2*Math.PI*rn());let ok=0;const M=800;for(let i=0;i<M;i++){const ks=1+.12*N(),e=[N(),N()].map(q=>q*2.5*KT),g=o.glide*Math.max(.5,1+.08*N()),r=[N()*o.err,N()*o.err],T=D.t+F.t,s=j=>len(add(o.dz,add(add(add(j.ex,r),add(F.d,D.d.map(q=>q*ks))),e,T),-1))<=g*(F.h-res);if(s(a)&&s(b))ok++}
+ return{W,gs,F,D,rad,res,lar,L,gap,a,b,best,pct:Math.round(ok/M*100),margin:Math.min(a.m,b.m),down:rad+len(D.d),up:Math.max(0,rad-len(D.d)),tt:F.t+D.t,V:speed(o)}}
+return{solve,winds,fall,drift,sig,FT,KT,az,add,len,dir}})();
+//PLANEND
+//ENGINE
+const H=(()=>{
+const rad=Math.PI/180,n360=a=>((a%360)+360)%360,num=v=>v===''||v==null||!Number.isFinite(+v)?null:+v,rd=Math.round;
+// average direction the manual's way (whole-number mean), with 360 added or taken off so winds either side of north average correctly
+function avg(rs,one){const V=rs.reduce((a,r)=>a+r.v,0)/rs.length;let x=0,y=0;rs.forEach(r=>{x+=Math.cos(r.d*rad);y+=Math.sin(r.d*rad)});const c=Math.atan2(y,x)/rad;const D=rs.reduce((a,r)=>a+c+(((r.d-c)%360+540)%360-180),0)/rs.length;return{V:one?rd(V*10)/10:rd(V),D:n360(rd(n360(D)))}}
+// the class notes (RA-1, Hi-5). True speed grows 1.75 % per 1,000 ft. Speeds in km/h, rounded the way the notes do
+const down=(x,p)=>Math.floor(x/p+1e-9)*p;
+function air(S,ex){const ias=num(S.ias)??140,T=Math.ceil(ias+ias*1.75/100*ex/1000-1e-9),ms=rd(T*5/18*10)/10,secs=Math.max(0,(num(S.n)??1)-1)*(num(S.gap)??5);return{ias,T,ms,secs,disp:rd(ms*secs),thr:num(S.thr)??(T<=150?150:300)}}
+const turn=(a,b)=>Math.abs((a-b+540)%360-180);
+function split(rs){const o=[];rs.forEach((r,i)=>{if(!i||turn(r.d,rs[i-1].d)>=90)o.push([r]);else o[o.length-1].push(r)});return o} // rows sorted high to low
+function calc(S){
+ const ex=num(S.exit),op=num(S.open)??ex,w=[],halo=S.mode==='halo',legs=[],bad=[],cn=S.way==='n'; // cn: the class notes, otherwise FM 31-19
+ const rows=S.winds.map(r=>({a:num(r.a),v:num(r.v),d:num(r.d)})),full=rows.filter(r=>r.a!==null&&r.v!==null&&r.d!==null&&r.a>0).sort((a,b)=>b.a-a.a),blank=rows.length-full.length;
+ if(ex===null)bad.push('Enter the exit height.');if(cn){if(halo&&num(S.open)===null)bad.push('Enter the opening height.');if(!num(S.n))bad.push('Enter the number of jumpers.');if(num(S.gap)===null)bad.push('Enter the seconds between jumpers.');if(!num(S.ias))bad.push('Enter the aircraft speed on the dial (IAS).')}if(ex!==null&&op>ex)bad.push('Opening height is above exit height.');
+ full.forEach(r=>{if(r.v<0||r.v>200)bad.push(`Wind speed at ${r.a} ft looks wrong.`);if(r.d<0||r.d>360)bad.push(`Wind direction at ${r.a} ft must be 0 to 360.`)});
+ const ff=ex-op,useFF=halo||ff>=2000,can=full.filter(r=>r.a<=op),fre=useFF?full.filter(r=>r.a>op&&r.a<=ex):[];
+ if(!can.length)bad.push('Enter at least one wind below the opening height.');if(useFF&&ff>0&&!fre.length)bad.push('Enter at least one wind between opening and exit.');
+ if(bad.length)return{bad,w,legs};
+ if(blank)w.push([1,`${blank} wind row${blank>1?'s are':' is'} incomplete and not used.`]);
+ const add=(kind,rs,A,m,az,how)=>legs.push({kind,A,m,az,how,...rs});
+ if(halo){const K=num(S.kc)??25,sg=split(can);sg.slice().reverse().forEach((g,i,all)=>{const j=sg.length-1-i,top=j===0?op:g[0].a,bot=j===sg.length-1?0:sg[j+1][0].a,A=(top-bot)/1000,v=avg(g,cn);add('Canopy drift',v,A,K*A*v.V,v.D,`K ${K} × A ${+A.toFixed(1)} × V ${v.V} = ${rd(K*A*v.V).toLocaleString('en-IN')} m at ${v.D}°`)})}
+ else{const K=num(S.kg)??(cn?36:48),cs=num(S.cs)??(cn?22.6:20.8);let SF=num(S.sf)??2;if(SF<2)w.push([1,cn?'The class notes use a safety factor of 2 (2,000 ft) for the exit and the circuit.':'The manual gives 2 (2,000 ft) as the minimum safety factor.']);const sg=split(can),n=sg.length;
+  sg.slice().reverse().forEach((g,i)=>{const j=n-1-i,low=j===n-1,top=j===0?op:g[0].a,bot=low?0:g[g.length-1].a,sf=n===1?SF:low?Math.max(0,SF-(n-1)):1,A=(top-bot)/1000,v=avg(g,cn),raw=Math.max(0,(A-sf)*(v.V+cs)/K),nm=cn?down(raw,.1):rd(raw*10)/10,mt=cn?down(nm*1.85,1)*1000:nm*1850;if(A-sf<=0)w.push([1,'A leg is shorter than its safety factor, so it adds no distance.']);add(cn?'Standoff':'Glide',v,A,mt,v.D,`(A ${+A.toFixed(1)} − SF ${sf}) × (V ${v.V} + ${cs}) ÷ ${K} = ${nm.toFixed(1)} nm = ${(nm*1.85).toFixed(1)} km${cn?`, taken as ${mt/1000} km,`:''} at ${v.D}°`)})}
+ if(legs.length>1)w.push([0,'The wind turns 90 degrees or more, so it is worked as separate legs.']);
+ const nc=legs.length;
+ if(useFF&&ff>0){const K=num(S.kf)??3,sg=split(fre);sg.slice().reverse().forEach((g,i)=>{const j=sg.length-1-i,top=j===0?ex:g[0].a,bot=j===sg.length-1?op:sg[j+1][0].a,A=(top-bot)/1000,v=avg(g,cn);add('Free-fall drift',v,A,K*A*v.V,v.D,`K ${K} × A ${+A.toFixed(1)} × V ${v.V} = ${rd(K*A*v.V).toLocaleString('en-IN')} m at ${v.D}°`)})}
+ else if(ff>0)w.push([0,'Free fall is under 2,000 ft, so its drift is left out, as the manual says.']);
+ const pts=[{x:0,y:0,n:'DIP'}];const go=(m,az,n)=>{const p=pts[pts.length-1];pts.push({x:p.x+m*Math.sin(az*rad),y:p.y+m*Math.cos(az*rad),n})};
+ legs.forEach((l,i)=>{const last=i===nc-1,end=i===legs.length-1;go(l.m,l.az,last?(end?'Opening point':'Opening point'):end?'Preliminary release point':i<nc?'Dogleg':'Free-fall turn')});
+ const O=pts[nc],hd=num(S.run);
+ const q=cn?air(S,ex):null,sod=halo?null:rd(Math.hypot(O.x,O.y)),speed=q&&`True speed = ${q.ias} + ${q.ias} × 1.75 ÷ 100 × ${+(ex/1000).toFixed(1)} = ${q.T} km/h = ${q.ms} m/s`;
+ const disp=cn?(S.stick&&halo?q.disp/2:0):S.stick?(num(S.n)||0)/2*(num(S.sp)??50):0,thr=q?q.thr:num(S.thr)??300;
+ // class notes, HAHO: release point = standoff - (dispersion + throw). The 1st jumper is the one nearest the DZ, the aircraft
+ // flies away from it, and the last one opens just inside the standoff. So everybody can reach the DZ, whatever the run
+ if(cn&&halo&&q.disp)w.push([1,`The stick is ${q.disp.toLocaleString('en-IN')} m long. The notes do not say where to put it in a HALO jump. Here ${S.stick?'its middle is on the point':'the 1st jumper exits at the release point and the rest farther along the run'}. Settle this with the jumpmaster.`]);
+ if(cn&&!halo){const L=legs[nc-1],b=n360(L.az+180),sum=q.disp+q.thr;
+  go(q.thr,b,'Last exit');legs.push({kind:'Forward throw',m:q.thr,az:b,how:`${q.thr} m, because the true speed is ${q.T<=150?'150 km/h or less':'over 150 km/h'}. ${speed}`});
+  if(q.disp){go(q.disp,b,'HARP');legs.push({kind:'Dispersion',m:q.disp,az:b,how:`${q.ms} m/s × ${q.secs} s = ${q.disp.toLocaleString('en-IN')} m, for ${num(S.n)} jumpers, ${num(S.gap)??5} s apart`})}
+  if(sum>=L.m)bad.push('The stick is longer than the standoff. Use fewer jumpers, less time between them, or open higher.');
+  if(hd!==null&&turn(hd,L.az)>90)w.push([1,`This run flies toward the DZ. The notes fly away from it, about ${L.az}°, with the 1st jumper nearest the DZ. This way the last jumpers open much closer to the DZ.`]);
+  else if(hd===null)w.push([0,`Line of run not set. The notes fly away from the DZ, into the wind: about ${L.az}°.`])}
+ else if(cn&&hd!==null){const b=n360(hd+180);if(disp){go(disp,b,'Stick allowance');legs.push({kind:'Half the dispersion',m:disp,az:b,how:`${q.ms} m/s × ${q.secs} s ÷ 2 = ${rd(disp).toLocaleString('en-IN')} m, back along the line of run, so the middle of the stick is on the point`})}
+  if(thr){go(thr,b,'HARP');legs.push({kind:'Forward throw',m:thr,az:b,how:`${thr} m back along the line of run. ${speed}`})}}
+ else if(hd===null)w.push([1,'Enter the run-in heading. Without it, stick spacing and forward throw are not included.']);else{const b=n360(hd+180);if(disp){go(disp,b,'Stick allowance');legs.push({kind:'Stick allowance',m:disp,az:b,how:`${S.n} ÷ 2 × ${num(S.sp)??50} m = ${rd(disp)} m, back along the line of flight`})}if(thr){go(thr,b,'HARP');legs.push({kind:'Forward throw',m:thr,az:b,how:`${thr} m, back along the line of flight`})}}
+ pts[pts.length-1].n='HARP';const E=pts[pts.length-1],br=p=>n360(Math.atan2(p.x,p.y)/rad),dist=Math.hypot(E.x,E.y);
+ const gv=num(S.gc)??0,mv=num(S.md)??0,home=n360(br(O)+180);
+ if(bad.length)return{bad,w,legs};
+ return{q,sod,run:hd,bad,w,legs,pts,dist,az:br(E),grid:n360(br(E)-gv),hdT:home,hdM:n360(home-mv),odist:Math.hypot(O.x,O.y),E,gv,nc}}
+return{calc,avg,air,num,n360}})();
+//END
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KEY='harp-calc',LSP='harp-map-pic',W=(a,v,d)=>({a,v,d}),z=t=>t.map(r=>W(...r));
+const P=window.Phone,geo=!!P,num=H.num,n360=H.n360,FT=Plan.FT,KT=Plan.KT;
+const frame=$('frame');
+const wide=matchMedia('(min-width:860px),(min-width:600px) and (max-height:520px)');
+// colors for drawn things
+const C={ink:'#f4ede3',soft:'#bfb2a9',sand:'#e6c48f',sky:'#86b9dc',go:'#5bcb88',stop:'#ff6257',act:'#8c1d3a',dark:'#0e0b0c'};
+
+const NW=z([[12000,15,220],[11000,17,210],[10000,12,200],[9000,13,190],[8000,17,200],[7000,13,210],[6000,15,220],[5000,14,230],[4000,12,210],[3000,10,215],[2000,10,210],[1000,12,200]]);
+const EX={c1:{way:'n',mode:'halo',exit:12000,open:4000,run:210,n:10,ias:140,gap:5,winds:NW,t:'From the class notes: free-fall drift 348 m at 210° and canopy drift 1,100 m. The canopy directions average 208.75°, so the page says 209° where the notes say 208°. The notes stop at the drifts. The page then takes off the forward throw for a run into the wind.'},
+c2:{way:'n',mode:'haho',exit:12000,open:12000,run:210,n:10,ias:140,gap:5,winds:NW,t:'Matches the class notes: standoff 18 km, true speed 170 km/h, dispersion 2,124 m, forward throw 300 m, release point 15,576 m.'},
+halo:{mode:'halo',exit:20000,open:4000,run:0,n:8,stick:false,winds:z([[20000,85,160],[18000,75,160],[16000,75,165],[14000,65,165],[12000,50,155],[10000,45,150],[8000,20,185],[6000,20,190],[4000,15,190],[3000,14,220],[2000,11,205],[1000,9,220]]),t:'Matches the manual: canopy drift 1,200 m at 209°, free-fall drift 2,592 m at 166°, forward throw 300 m. The run-in is taken as due north, as drawn in the manual.'},
+h1:{mode:'haho',exit:14000,open:14000,run:0,n:12,stick:true,sf:2,winds:z([[14000,25,90],[12000,22,80],[10000,21,90],[9000,21,90],[8000,20,85],[7000,18,80],[6000,18,80],[5000,17,85],[4000,16,80],[3000,12,75],[2000,12,80],[1000,8,80]]),t:'The manual prints 8.0 nm here, because it puts 12 in the formula although the exit height is 14,000 ft. With 14, as the formula defines it, the answer is 9.7 nm. Ask your instructor which your unit uses: a release point that is too far out means landing short.'},
+h2:{mode:'haho',exit:15000,open:15000,run:0,n:12,stick:true,sf:3,winds:z([[14000,33,210],[12000,30,210],[10000,29,180],[9000,26,75],[8000,24,80],[7000,22,85],[6000,20,90],[5000,18,90],[4000,14,85],[3000,12,90],[2000,10,85],[1000,8,80]]),t:'Matches the manual: 5.5 nm at 84° below the dogleg and 4.3 nm at 200° above it. Like the manual, the upper leg is counted from 10,000 ft, so 1,000 ft is left in hand.'}};
+const EXN={c1:'Class notes, HALO',c2:'Class notes, HAHO',halo:'Manual, HALO 20,000 ft',h1:'Manual, HAHO 14,000 ft',h2:'Manual, HAHO with a dogleg'};
+// the figures that belong to each method. The class notes are for the RA-1 and Hi-5, the manual (FM 31-19) for older canopies
+const WAY={n:{way:'n',thr:'',kf:3,kc:25,kg:36,cs:22.6,sf:2},fm:{way:'fm',thr:300,kf:3,kc:25,kg:48,cs:20.8,sf:2}};
+const base={mode:'halo',sp:50,gc:0,md:0,stick:false,n:8,ias:140,gap:5};
+const fresh=k=>{const{t,...e}=EX[k];return JSON.parse(JSON.stringify({...base,...WAY[e.way||'fm'],...e,ex:k}))};
+// plans saved before the class notes came in: the old default figures change to the notes, figures typed by hand stay
+function newer(L){if(L.way)return L;const m=L.m;if(L.ex&&EX[L.ex])return{...fresh(L.mode==='haho'?'c2':'c1'),m:m&&{...m,rel:null}};
+ const own=m&&!(+m.tas===70&&+m.gap===2);return{...L,way:'n',kg:+L.kg===48?36:L.kg,cs:+L.cs===20.8?22.6:L.cs,thr:+L.thr===300?'':L.thr,ias:own?Math.round(m.tas*1.852/(1+.0175*nn(L.exit,0)/1000)):140,gap:own?m.gap:5}}
+// the paper method and the map share one aircraft speed and one time between jumpers
+function toMap(){if(!M)return;const q=H.air(S,nn(S.exit,0));M.tas=Math.round(q.T/1.852);M.gap=nn(S.gap,5)}
+function fromMap(){S.ias=Math.round(nn(M.tas,76)*1.852/(1+.0175*nn(S.exit,0)/1000));S.gap=nn(M.gap,5)}
+
+let S,R,view='map';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+// ---- numbers in words
+const km=m=>m>=10000?(m/1000).toFixed(1)+' km':Math.round(m).toLocaleString('en-IN')+' m';
+const dg=a=>String(Math.round(a)%360).padStart(3,'0')+'°';
+const nn=(v,d)=>{const x=num(v);return x===null?d:x};
+const ft=m=>Math.round(m/FT/50)*50,nf=x=>Math.round(x).toLocaleString('en-US');
+const km1=m=>Math.abs(m)>=1000?(m/1000).toFixed(1)+' km':Math.round(m/10)*10+' m';
+const mmss=s=>Math.floor(s/60)+' min '+String(Math.round(s%60)).padStart(2,'0')+' s';
+const mix=(a,b,k)=>a+(b-a)*k,mix2=(a,b,k)=>[mix(a[0],b[0],k),mix(a[1],b[1],k)];
+// the air's movement [east, north] as knots and where it comes from
+const windOf=w=>{const s=Plan.len(w)/KT;return{v:Math.round(s),d:s<.3?0:Math.round(Plan.az([-w[0],-w[1]]))||360}};
+
+// ---- movement: one named tween at a time. It always ends on the exact value, also when the page is hidden
+const TW={};
+function stopT(n){const o=TW[n];if(o){cancelAnimationFrame(o.id);clearTimeout(o.g);delete TW[n]}}
+function finish(n){const o=TW[n];if(o){stopT(n);o.fn(1)}}
+function tween(n,ms,fn){
+ stopT(n);if(UI.still||document.hidden)return fn(1);
+ const o=TW[n]={fn},t0=performance.now();fn(0);
+ const run=t=>{const k=Math.max(0,Math.min(1,(t-t0)/ms));if(k>=1){stopT(n);fn(1)}else{fn(1-(1-k)**3);if(TW[n]===o)o.id=requestAnimationFrame(run)}};
+ o.id=requestAnimationFrame(run);o.g=setTimeout(()=>{if(TW[n]===o)finish(n)},ms+500);
+}
+
+// ---- a number with a key on each side. data-to names the field, data-st the step
+const cell=(id,l,v,st=1,h='',at='')=>`<div class="cell"><label for="${id}">${l}${h?` <small>${h}</small>`:''}</label><div class="stp"><button type="button" data-to="${id}" data-st="${-st}" aria-label="Less">−</button><input id="${id}" ${at} type="number" step="any" inputmode="decimal" value="${esc(v)}"><button type="button" data-to="${id}" data-st="${st}" aria-label="More">+</button></div></div>`;
+const fire=(e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};
+function stepBy(b){const e=$(b.dataset.to);if(!e)return;const s=+b.dataset.st,signed=/(gc|md)$/.test(e.id);let v=+(nn(e.value,0)+s).toFixed(4);
+ if(/run$|we-d/.test(e.id))v=n360(v);else if(!signed)v=Math.max(0,v);fire(e,v)}
+let rep=null,repd=0;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest?.('[data-st]');if(!b||e.button)return;repd=0;clearTimeout(rep);const again=()=>{if(!b.isConnected)return;repd=1;stepBy(b);UI.sfx('detent');rep=setTimeout(again,75)};rep=setTimeout(again,420)});
+for(const n of['pointerup','pointercancel','blur'])addEventListener(n,()=>clearTimeout(rep));
+
+// ==== the paper method: Result, Jump, Winds, Examples ====
+const F=[['exit','Exit height, ft AGL','',500],['open','Opening height, ft AGL','',500],['run','Run-in heading, true °','aircraft direction of flight',5],['n','Jumpers in the stick','',1],['gap','Seconds between jumpers','',1,'','n'],['ias','Aircraft speed on the dial (IAS), km/h','',5,'','n'],['thr','Forward throw, m','empty: 150 up to 150 km/h true, 300 above',50,'','n'],['thr','Forward throw, m','',50,'','fm'],['sp','Spacing per jumper, m','',10,'','fm'],['sf','Safety factor','thousands of ft, minimum 2',.5,'haho'],['kf','K, free fall','',1],['kc','K, canopy (HALO)','25 in the class notes',1,'halo','n'],['kc','K, canopy (HALO)','25 is for older canopies',1,'halo','fm'],['kg','K, canopy (HAHO)','36 in the class notes',1,'haho','n'],['kg','K, canopy (HAHO)','48 is for older canopies',1,'haho','fm'],['cs','Canopy average speed','22.6 in the class notes',.1,'haho','n'],['cs','Canopy speed constant','',.1,'haho','fm'],['gc','Grid convergence, °','east +, west −',.5],['md','Magnetic variation, °','east +, west −',.5]];
+function inputs(){
+ const cn=S.way==='n';$('in').innerHTML=F.filter(f=>(!f[4]||f[4]===S.mode)&&(!f[5]||f[5]===S.way)).map(f=>cell('f-'+f[0],f[1],S[f[0]],f[3],f[2],`data-f="${f[0]}"${f[0]==='thr'&&cn?' placeholder="automatic"':''}`)).join('')+(cn&&S.mode==='haho'?'':`<div class="cell"><label style="display:flex;align-items:center;gap:12px;min-height:48px"><input type="checkbox" data-f="stick" ${S.stick?'checked':''}>${cn?'Put the middle of the stick on the point':'Include the stick allowance'}</label></div>`);
+ document.querySelectorAll('[data-way]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.way===S.way));
+ $('mh').setAttribute('aria-pressed',S.mode==='halo');$('ma').setAttribute('aria-pressed',S.mode==='haho');
+}
+
+// a wind arrow in a dial. The arrow flies with the wind; the number says where it comes from
+const vane=(i,big)=>{let s='';const n=big?36:8;
+ for(let k=0;k<n;k++){const M=k%(n/4)===0;s+=`<path d="M50 ${big?4:5}v${M?(big?9:11):5}" transform="rotate(${k*360/n} 50 50)" stroke="${M?C.ink:'#8d7d7a'}" stroke-width="${big?(M?2:1):(M?4:2.5)}"/>`}
+ if(big)s+='<text x="50" y="25" font-size="11">N</text><text x="80" y="54" font-size="11">E</text><text x="50" y="83" font-size="11">S</text><text x="20" y="54" font-size="11">W</text>';
+ return`<svg class="vn" data-vn="${i}" viewBox="0 0 100 100" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="360"><circle cx="50" cy="50" r="49" fill="#070506"/>${s}<g class="vh">${big?'<path d="M50 14L58 30H52.600V84H47.400V30H42Z" fill="#86b9dc"/><path d="M47.400 74h5.200v10h-5.200z" fill="#8c1d3a"/>':'<path d="M50 14L66 42H55V84H45V42H34Z" fill="#86b9dc"/>'}</g></svg>`};
+const arrow=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(${d+180} 12 12)" d="M12 2l5 8h-3.500v12h-3V10H7z" fill="#86b9dc"/></svg>`;
+function winds(){
+ $('winds').innerHTML='<div class="wh"><span>Altitude, ft</span><span></span><span>Knots</span><span>From, °</span><span></span></div>'+S.winds.map((r,i)=>`<div class="wr" data-r="${i}"><i class="wb"></i>${['a','v','d'].map((k,j)=>`<input id="w${k}${i}" data-w="${i}" data-k="${k}" type="number" inputmode="numeric" value="${esc(r[k])}" aria-label="${['Altitude','Wind speed','Wind direction'][j]}, row ${i+1}">${j?'':vane(i)}`).join('')}<button data-x="${i}" aria-label="Remove row ${i+1}">✕</button></div>`).join('');
+ S.winds.forEach((r,i)=>windLook(i));
+}
+// show row i as it is now, wherever it is on screen
+function windLook(i){
+ const r=S.winds[i];if(!r)return;const d=num(r.d),v=num(r.v);
+ document.querySelectorAll(`[data-vn="${i}"]`).forEach(s=>{const g=s.querySelector('.vh');g.setAttribute('transform',`rotate(${(d??0)+180} 50 50)`);g.setAttribute('opacity',d===null?.25:1);s.setAttribute('aria-valuenow',d??0);s.setAttribute('aria-valuetext',d===null?'not set':`from ${dg(d)}`);s.setAttribute('aria-label',`Wind direction at ${r.a||'this'} ft`)});
+ const row=$('winds').querySelector(`[data-r="${i}"]`);if(row)row.querySelector('.wb').style.transform=`scaleX(${Math.min(1,(v||0)/100)})`;
+ for(const[e,k]of[[$('wa'+i),'a'],[$('wv'+i),'v'],[$('wd'+i),'d'],...(WE.i===i?[[$('we-v'),'v'],[$('we-r'),'v'],[$('we-d'),'d']]:[])])if(e&&document.activeElement!==e&&e.value!==String(r[k]))e.value=r[k];
+}
+let sq=0;const soon=()=>{if(!sq)sq=setTimeout(()=>{sq=0;run();if(view==='map')up(0,1)},16)};
+function setWind(i,k,v){S.winds[i][k]=v;S.ex=null;windLook(i);soon()}
+
+// turning a wind arrow by hand
+let vn=null;const angOf=(e,q)=>Math.atan2(e.clientX-q.x,q.y-e.clientY)*180/Math.PI;
+document.addEventListener('pointerdown',e=>{const s=e.target.closest?.('.vn');if(!s||e.button)return;e.preventDefault();s.focus({preventScroll:true});s.setPointerCapture(e.pointerId);const b=s.getBoundingClientRect(),q={x:b.x+b.width/2,y:b.y+b.height/2},i=+s.dataset.vn;vn={i,q,a:angOf(e,q),d:nn(S.winds[i].d,360)}});
+document.addEventListener('pointermove',e=>{if(!vn||Math.hypot(e.clientX-vn.q.x,e.clientY-vn.q.y)<7)return;const d=n360(Math.round((vn.d+angOf(e,vn.q)-vn.a)/5)*5)||360;if(d!==+S.winds[vn.i].d){setWind(vn.i,'d',d);UI.sfx('detent')}});
+for(const n of['pointerup','pointercancel'])document.addEventListener(n,()=>{vn=null});
+document.addEventListener('keydown',e=>{const s=e.target.closest?.('.vn');if(!s)return;const k={ArrowRight:5,ArrowUp:5,ArrowLeft:-5,ArrowDown:-5,PageUp:30,PageDown:-30}[e.key];if(!k)return;e.preventDefault();const i=+s.dataset.vn;setWind(i,'d',n360(nn(S.winds[i].d,0)+k)||360);UI.sfx('detent')});
+
+// the plotting board: DIP in the middle, true bearings round the edge, range rings
+const legCol=l=>l.kind==='Glide'||l.kind==='Standoff'||l.kind==='Canopy drift'?C.sand:l.kind==='Free-fall drift'?C.sky:C.ink;
+let legOn=-1;
+function board(q,run,w,h,small){
+ let cx=w/2,cy=h/2,k;const R0=Math.min(w,h)/2-35,far=Math.max(1,...q.pts.map(p=>Math.hypot(p.x,p.y)));k=R0*.84/far;
+ // the small picture on an example key is fitted to its own path
+ if(small){const x=q.pts.map(p=>p.x),y=q.pts.map(p=>p.y),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y);k=(Math.min(w,h)-48)/Math.max(b-a,d-c,1);cx-=(a+b)/2*k;cy+=(c+d)/2*k}
+ const X=x=>cx+x*k,Y=y=>cy-y*k,pol=(r,a)=>[cx+r*Math.sin(a*Math.PI/180),cy-r*Math.cos(a*Math.PI/180)],n1=v=>v.toFixed(1),pt=p=>p.map(n1).join(' ');
+ let o='';
+ if(!small){
+  o+=`<circle cx="${cx}" cy="${cy}" r="${R0+35}" fill="#161213"/><circle cx="${cx}" cy="${cy}" r="${R0}" fill="#0a0708"/>`;
+  for(let a=0;a<360;a+=5){const M=a%30===0,T=a%10===0;o+=`<path d="M${pt(pol(R0,a))}L${pt(pol(R0+(M?10:T?7:4),a))}" stroke="${M?C.ink:C.soft}" stroke-width="${M?2:1}"/>`;if(M){const t=pol(R0+20,a);o+=`<path d="M${pt(pol(R0,a))}L${cx} ${cy}" stroke="#2a2223"/><text x="${n1(t[0])}" y="${n1(t[1]+5)}" fill="${a?C.soft:C.ink}" font-size="14" text-anchor="middle">${a?String(a).padStart(3,'0'):'N'}</text>`}}
+  let t=10**Math.floor(Math.log10(R0/2/k));for(const m of[5,2])if(t*m*k<=R0/2){t*=m;break}
+  const la=n360(q.az+150);for(let r=t;r*k<R0-2;r+=t){const c=pol(r*k,la);o+=`<circle cx="${cx}" cy="${cy}" r="${n1(r*k)}" fill="none" stroke="#4a3f3f"/><text x="${n1(c[0])}" y="${n1(c[1]+5)}" fill="${C.soft}" font-size="14" text-anchor="middle" paint-order="stroke" stroke="#0a0708" stroke-width="5">${r>=1000?+(r/1000).toFixed(1)+' km':r+' m'}</text>`}
+  // the answer's bearing, carried out to the edge
+  o+=`<path d="M${cx} ${cy}L${pt(pol(R0,q.az))}" stroke="${C.ink}" stroke-width="1.500" stroke-dasharray="2 5"/><path d="M0-17L7-3H-7Z" transform="translate(${pt(pol(R0-1,q.az))}) rotate(${q.az+180}) translate(0 3)" fill="${C.act}" stroke="${C.ink}" stroke-width="1.500"/>`;
+  if(run!==null){const E=q.pts[q.pts.length-1],a=run*Math.PI/180,s=Math.sin(a),c=Math.cos(a),x=X(E.x),y=Y(E.y);o+=`<path d="M${n1(x-s*54)} ${n1(y+c*54)}L${n1(x-s*20)} ${n1(y+c*20)}" stroke="${C.ink}" stroke-width="2.500" stroke-dasharray="6 4"/><path d="M0-9L6 4H-6Z" transform="translate(${n1(x-s*17)} ${n1(y+c*17)}) rotate(${run})" fill="${C.ink}"/>`}
+ }
+ q.legs.forEach((l,i)=>{const a=q.pts[i],b=q.pts[i+1],on=legOn===i&&!small;o+=`<path class="lg" d="M${n1(X(a.x))} ${n1(Y(a.y))}L${n1(X(b.x))} ${n1(Y(b.y))}" stroke="${legCol(l)}" stroke-width="${on?9:small?4:5}" stroke-linecap="round" opacity="${legOn<0||on||small?1:.35}"/>`});
+ // names keep clear of the points and of each other
+ const used=q.pts.map(p=>[X(p.x)-11,Y(p.y)+5,22]),lab=(p,n,c)=>{const x=X(p.x),y=Y(p.y),L=n.length*7.6+6;let lx,ly;find:for(const d of[0,20,-20,40,-40,60,-60])for(const s of[1,-1]){lx=s>0?x+18:x-16-L;ly=y+5+d;if(lx<4||lx+L>w-4||ly<16||ly>h-6)continue;if(!used.some(u=>Math.abs(u[1]-ly)<19&&lx<u[0]+u[2]&&u[0]<lx+L))break find}lx=Math.max(4,Math.min(w-L-4,lx));used.push([lx,ly,L]);o+=`<text x="${n1(lx)}" y="${n1(ly)}" fill="${c}" font-size="16" paint-order="stroke" stroke="#0a0708" stroke-width="5">${n}</text>`};
+ q.pts.forEach((p,i)=>{const e=i===q.pts.length-1,x=n1(X(p.x)),y=n1(Y(p.y));if(!i)o+=`<circle cx="${x}" cy="${y}" r="${small?5:10}" fill="${C.act}" stroke="${C.ink}" stroke-width="2"/>${small?'':`<path d="M${x} ${y}m-5 0h10m-5-5v10" stroke="${C.ink}" stroke-width="2"/>`}`;else if(!small||e)o+=`<circle cx="${x}" cy="${y}" r="${e?(small?6:9):5}" fill="${e?C.ink:C.dark}" stroke="${C.ink}" stroke-width="2.500"/>`});
+ if(!small){lab(q.pts[q.pts.length-1],q.sod&&q.q?'HARP, 1st jumper':'HARP',C.ink);lab(q.pts[0],'DIP (land here)',C.ink);q.pts.slice(1,-1).forEach(p=>{if(p.n!=='Stick allowance')lab(p,p.n,C.soft)})}
+ return o;
+}
+// ---- one screen to type a jump in, from top to bottom. The same plan as Jump and Winds, in the order of the class notes
+const blank=m=>({...base,...WAY.n,mode:m,exit:'',open:'',run:'',n:'',ias:'',gap:'',ex:null,winds:[]}),wcol=$('winds').parentNode,seen={};
+const wipe=()=>{const old=swap(blank(S.mode));for(const a in seen)delete seen[a];M.rel=null;return old};
+function openOwn(){if(S.ex){const n=EXN[S.ex],old=wipe();UI.toast(`${n} cleared. Type your own numbers.`,{act:'Undo',fn(){swap(old);show('res')}})}show('own');$('oh').focus({preventScroll:true})}
+function own(){
+ const halo=S.mode==='halo',c=(k,l,st,h)=>cell('o-'+k,l,S[k],st,h,`data-f="${k}"`);
+ document.querySelectorAll('[data-mo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mo===S.mode));
+ $('om').textContent=halo?'High exit, low opening: free fall first, then a short canopy ride.':'High exit, high opening: open soon after the exit and glide to the DZ.';
+ $('of').innerHTML=c('exit','Exit height, ft',500,'above the ground')+c('open','Opening height, ft',500,halo?'above the ground':'same as the exit')+c('n','Jumpers',1,'in one pass')+c('gap','Seconds between jumpers',1,'5 in your notes')+c('ias','Aircraft speed (IAS), km/h',5,'on the dial');
+ $('ol').innerHTML=c('run','Direction the aircraft flies, °',5,'true');ownLook()}
+// a row for every 1,000 ft up to the exit. What was typed before comes back when the height does
+function ownRows(k){
+ if(k==='exit'&&S.mode==='haho'){S.open=S.exit;$('o-open').value=S.open}
+ S.winds.forEach(r=>{if(r.v!==''||r.d!=='')seen[r.a]=r});const ex=nn(S.exit,0),at=new Set;for(let a=Math.floor(Math.min(ex,30000)/1000)*1000;a>0;a-=1000)at.add(a);
+ for(const a in seen)if(+a>0&&+a<=ex)at.add(+a);S.winds=[...at].sort((a,b)=>b-a).map(a=>seen[a]||W(a,'',''));winds()}
+function ownLook(){
+ if(view!=='own'||!R)return;const need=[...R.bad],half=S.winds.filter(r=>num(r.v)===null||num(r.d)===null).length;if(num(S.run)===null)need.push('Choose the line of run in step 4.');
+ $('ok').textContent=`K, canopy speed and safety factor come from ${S.way==='n'?'your class notes':'the manual (FM 31-19), for older canopies'}. Change them on the Jump screen.`;
+ $('ow0').textContent=S.winds.length?'Type the knots and the direction the wind comes from, for each height. You can also turn the arrows.':'Enter the exit height first. A row then appears for every 1,000 ft.';
+ $('os').innerHTML=need.length?`<b>Still needed</b><ul>${need.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<b>${Math.round(R.dist).toLocaleString('en-IN')} m at ${dg(R.az)}</b><p>From the DZ to the release point, true bearing.${half?` ${half} wind row${half>1?'s are':' is'} empty and not used.`:''}</p>`}
+function intoWind(){const l=R.legs.filter(l=>l.V!==undefined).pop();if(R.bad.length||!l){UI.sfx('deny');return UI.toast('Fill in steps 2 and 3 first.',{bad:1})}fire($('o-run'),l.az)}
+function draw(){const s=$('plot'),w=s.clientWidth,h=s.clientHeight;if(!w||!R||R.bad.length)return s.innerHTML='';s.innerHTML=board(R,num(S.run),w,h)}
+
+function run(){
+ R=H.calc(S);const b=R.bad.length,halo=S.mode==='halo',rows=`${S.winds.length} rows`;$('wsum').textContent=rows;
+ UI.roll($('ans'),b?'Not ready':S.way==='n'?Math.round(R.dist).toLocaleString('en-IN')+' m':km(R.dist));UI.roll($('ansb'),b?'':'at '+dg(R.az));
+ $('ans2').textContent=b?R.bad[0]:`True bearing. Grid bearing ${dg(R.grid)}.`+(halo?'':` Compass heading from the opening point to the DZ: ${dg(R.hdM)} magnetic.`);
+ const cn=S.way==='n';if(cn)$('rat').innerHTML=`<b>Class notes, RA-1 and Hi-5:</b> K ${halo?`${esc(S.kf)} in free fall and ${esc(S.kc)} under canopy`:`${esc(S.kg)}, canopy speed ${esc(S.cs)}`}. Have a qualified jumpmaster confirm these figures.`;
+ else $('rat').innerHTML=`<b>RA-1 values:</b> K ${halo?esc(S.kc):esc(S.kg)+' and '+esc(S.cs)} come${halo?'s':''} from an older manual for older canopies, not the RA-1. Replace ${halo?'it':'them'} with your RA-1 figures.`.replace(/RA-1/g,'<span style="white-space:nowrap">RA-1</span>');
+ if(legOn>=R.legs.length)legOn=-1;
+ $('legs').innerHTML=b?'':R.legs.map((l,i)=>`<li><button data-leg="${i}" aria-pressed="${legOn===i}"><i style="background:${legCol(l)}"></i><span>${l.kind}</span><b>${km(l.m)} at ${dg(l.az)}</b></button></li>`).join('');
+ $('work').innerHTML=b?'<li>'+R.bad.map(esc).join('</li><li>')+'</li>':R.legs.map(l=>`<li><b>${l.kind}.</b> ${l.V!==undefined?`Average wind ${l.V} knots from ${dg(l.D)}. `:''}${esc(l.how)}.</li>`).join('')+`<li>Add the legs from the DIP: <b>HARP is ${km(R.dist)} at ${dg(R.az)} true</b> (${Math.abs(Math.round(R.E.x)).toLocaleString('en-IN')} m ${R.E.x<0?'west':'east'}, ${Math.abs(Math.round(R.E.y)).toLocaleString('en-IN')} m ${R.E.y<0?'south':'north'}).</li>`;
+ $('wl').innerHTML=(b?R.bad.map(x=>`<li class="r no">${esc(x)}</li>`).join(''):'')+R.w.map(x=>`<li class="${x[0]?'r':''}">${esc(x[1])}</li>`).join('')+`<li>The forecast wind can differ from the real wind. Work it again when new wind data comes in.</li>${glideNote(b)}${!num(S.gc)&&!num(S.md)?'<li>Grid convergence and magnetic variation are 0. Enter the values from your map.</li>':''}`;
+ $('exn').textContent=S.ex?EX[S.ex].t:'';document.querySelectorAll('[data-ex]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.ex===S.ex));
+ $('exb').textContent=S.ex?`This is an example: ${EXN[S.ex]}.`:'';ownLook();
+ draw();relDraw();save();
+}
+// the HAHO figures hide a glide: canopy speed over K, nautical miles per 1,000 ft. Compare it with the one the map uses
+function glideNote(b){if(b||S.mode!=='haho'||!M)return'';const g=nn(S.cs,0)/nn(S.kg,36)*1852/304.8,m=nn(M.glide,3);return Math.abs(g-m)<.2?'':`<li class="r">These figures take the canopy to glide ${g.toFixed(1)} to 1 in still air. The Map screen uses ${m} to 1, so it can show ${g>m?'less':'more'} reach. Until the RA-1 glide is confirmed, plan with the smaller one.</li>`}
+let rel=null;
+function relDraw(){
+ const no=R.bad.length||!R.q;$('rels').hidden=!!no;if(no)return;const L=k=>R.legs.filter(l=>l.kind===k).reduce((a,l)=>a+l.m,0),g=R.legs[R.nc-1],W=R.legs[0],off=R.run!=null&&Math.abs((R.run-g.az+540)%360-180)>30;
+ $('reln').textContent=off?`Not to scale. Your run is ${dg(R.run)}. This is drawn for a run into the wind, ${dg(g.az)}, the way the notes fly it, so it does not show your line.`:'Not to scale. The numbers are the ones worked out above.';
+ const d={...R.q,mode:S.mode,n:Math.max(1,Math.round(nn(S.n,1))),gap:nn(S.gap,5),sod:R.sod,rp:Math.round(R.dist),run:off?g.az:R.run??g.az,wd:W.D,wv:W.V,ff:L('Free-fall drift'),cd:L('Canopy drift'),exit:nn(S.exit,0),open:nn(S.open,nn(S.exit,0))};
+ $('rel').setAttribute('aria-label',RunIn.words(d));rel||=RunIn.live($('rel'),(c,w,h,t,still)=>RunIn.strip(c,w,h,$('rel').d,t,still));$('rel').d=d;rel()}
+function all(){inputs();winds();run()}
+function rows(){const o=[],ex=num(S.exit)||0,op=num(S.open)??ex,old=Object.fromEntries(S.winds.map(r=>[r.a,r]));const from=S.mode==='halo'||ex-op>=2000,q=S.way==='n'?1000:2000;if(from)for(let a=Math.floor(ex/q)*q;a>op;a-=q)o.push(a);for(let a=Math.floor(op/1000)*1000;a>=1000;a-=1000)o.push(a);S.winds=[...new Set(o)].map(a=>old[a]||W(a,'',''));S.ex=null;winds();run()}
+$('exs').innerHTML=Object.keys(EX).map(k=>{const s=fresh(k),q=H.calc(s);return`<button data-ex="${k}" data-sfx="latch"><svg viewBox="0 0 170 170" aria-hidden="true">${board(q,null,170,170,1)}</svg><div><b>${EXN[k]}</b><span>HARP ${km(q.dist)} at ${dg(q.az)}</span></div></button>`}).join('');
+async function copyText(t){if(P)P.copy(t);else await navigator.clipboard.writeText(t)}
+function swap(n){const old=S;S={...n,m:M};if(EX[n.ex]&&n.way==='fm'){S.ias=old.ias;S.gap=old.gap}toMap();all();return old}
+
+// ---- which screen is showing
+// the class (runin.js) only reads the plan. Winds are averaged as arrows, up to the exit height
+let cls=null;
+function clsPlan(){const ex=num(S.exit);if(!ex)return null;let x=0,y=0,n=0;for(const r of S.winds){const a=num(r.a),v=num(r.v),d=num(r.d);if(a===null||v===null||d===null||a>ex)continue;x+=v*Math.cos(d*Math.PI/180);y+=v*Math.sin(d*Math.PI/180);n++}return{exit:ex,open:num(S.open)??ex,run:num(S.run)??0,wv:n?Math.hypot(x,y)/n:null,wd:n?n360(Math.atan2(y,x)*180/Math.PI):null,ias:nn(S.ias,140),T:H.air(S,ex).T,n:nn(S.n,1),gap:nn(S.gap,5),sod:H.calc(S).sod||null}}
+function show(v){
+ view=v;legOn=-1;frame.classList.toggle('map',v==='map');$('desk').hidden=v==='map';
+ document.querySelectorAll('[data-view]').forEach(e=>e.hidden=e.dataset.view!==v);
+ document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+ $('desk').scrollTop=0;closeFind();if(v!=='map')closeWE();stopPlay();
+ if(v==='res')run();if(v==='win')winds();if(v==='jmp')inputs();
+ $('hd').hidden=$('ra').hidden=v==='cls'||v==='own';$('mine').hidden=v==='cls'||v==='own';
+ if(v==='own'){$('ow').append(wcol);winds();own();document.querySelector('[data-v=jmp]').setAttribute('aria-pressed',true)}else if(wcol.parentNode!==$('wtwo'))$('wtwo').append(wcol);
+ if(v==='cls'){if(!cls){cls=RunIn.mount($('cls'),{plan:clsPlan});cls.show(0)}}
+ if(v==='map'){panel();up()}
+ dock();
+}
+
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(d.for){const o=$(d.for);if(o)fire(o,t.value);return}
+ const r=t.id&&document.querySelector(`[data-for="${t.id}"]`);if(r&&r.value!==t.value)r.value=t.value;
+ if(d.f){S[d.f]=t.type==='checkbox'?t.checked:t.value;S.ex=null;if(t.id==='o-exit'||t.id==='o-open')ownRows(d.f);if(d.f==='ias'||d.f==='gap'||d.f==='exit')toMap();run()}
+ else if(d.w){S.winds[+d.w][d.k]=t.value;S.ex=null;windLook(+d.w);run()}
+ else if(t.id==='we-v'||t.id==='we-d'){const k=t.id[3];if(WE.i>=0)setWind(WE.i,k,t.value===''?'':+t.value)}});
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.st){if(!repd)stepBy(b);repd=0}
+ else if(d.v)show(d.v);
+ else if(d.own!==undefined)openOwn();
+ else if(d.mo){if(d.mo!==S.mode){S.mode=d.mo;S.stick=false;S.ex=null;if(S.mode==='haho')S.open=S.exit;else if(S.open===S.exit)S.open='';own();run()}}
+ else if(b.id==='oz'){const old=wipe();own();run();$('desk').scrollTop=0;UI.toast('All numbers cleared.',{act:'Undo',fn(){swap(old);if(view==='own')own()}})}
+ else if(b.id==='oi')intoWind();
+ else if(b.id==='ofc')show('win');
+ else if(b.id==='og'){if(R.bad.length||num(S.run)===null){UI.sfx('deny');UI.bump($('os'));UI.toast('Some numbers are still missing. See the list.',{bad:1})}else show('res')}
+ else if(d.way){if(d.way!==S.way){Object.assign(S,WAY[d.way]);S.stick=d.way==='fm'&&S.mode==='haho';S.ex=null;all()}}
+ else if(d.ex){const old=swap(fresh(d.ex));UI.toast(`${EXN[d.ex]} loaded.`,{act:'Undo',fn(){swap(old)}})}
+ else if(d.leg){legOn=legOn===+d.leg?-1:+d.leg;document.querySelectorAll('[data-leg]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.leg===legOn));draw()}
+ else if(d.x!==undefined){const i=+d.x,r=S.winds.splice(i,1)[0];S.ex=null;winds();run();UI.toast(`Row at ${r.a||'no'} ft removed.`,{act:'Undo',fn(){S.winds.splice(i,0,r);winds();run()}})}
+ else if(b.id==='mh'||b.id==='ma'){S.mode=b.id==='mh'?'halo':'haho';S.stick=S.mode==='haho'&&S.way!=='n';S.ex=null;all()}
+ else if(b.id==='mk')rows();
+ else if(b.id==='ad'){S.winds.push(W('','',''));winds();run();$('wa'+(S.winds.length-1)).focus()}
+ else if(b.id==='copy'){const t=R.bad.length?R.bad.join('\n'):[`HARP (${S.mode.toUpperCase()}), training aid`,`Exit ${S.exit} ft, opening ${S.open} ft, run-in ${S.run===''?'not set':S.run+' true'}`,...R.legs.map(l=>`${l.kind}: ${l.how}`),`HARP from DIP: ${km(R.dist)} at ${dg(R.az)} true, ${dg(R.grid)} grid`,'A qualified jumpmaster must check this independently.'].join('\n');try{await copyText(t);$('msg').textContent='Copied'}catch(x){$('msg').textContent='Copying was blocked here'}setTimeout(()=>$('msg').textContent='',2500)}});
+
+// ---- winds for a place
+let FC=null,TB=[];
+const wm=(t,b)=>{if(autoW&&b){autoW=0;mt(t)}$('wm').textContent=t;$('wm').className=b?'r':''};
+$('gps').hidden=$('mgps').hidden=!geo;
+const place=()=>{const a=$('la').value.trim(),o=$('lo').value.trim();if(!a||!o||Math.abs(a)>90||Math.abs(o)>180){wm('Enter a latitude and longitude in decimal degrees first.',1);return null}here(a,o);try{localStorage.setItem('harp-place',JSON.stringify([a,o,$('el').value]))}catch{}return[a,o]};
+function tab(){if(!FC)return;const e=num($('el').value),j=FC.j,i=+$('hr').value||0;$('hrs').value=i;TB=Wind.table(j?Wind.levels(j,i,e===null?undefined:e/3.28084):FC.L);$('hrl').hidden=!j;$('gl').textContent=(j?`Heights are above ground at ${Math.round(e??(j.elevation||0)*3.28084).toLocaleString('en-IN')} ft. `:'')+(TB.length?'Direction is where the wind blows from, true.':'');$('tb').innerHTML=TB.map(r=>`<li><span>${r.a.toLocaleString('en-US')}</span>${arrow(r.d)}<b>${String(r.d).padStart(3,'0')}°</b><i>${r.v} kt</i></li>`).join('');$('fc').hidden=!TB.length;return TB.length}
+function got(t){try{FC=Wind.parse(t);if(FC.j){$('hr').innerHTML=FC.j.hourly.time.map((x,i)=>`<option value="${i}">${esc(Wind.label(FC.j,i))}</option>`).join('');$('hrs').max=FC.j.hourly.time.length-1;$('hr').value=Wind.near(FC.j)}
+ if(tab()){const top=TB[TB.length-1].a;if(autoW&&FC.j){autoW=0;wm('Forecast loaded and filled in for the time shown below.');$('fill').click();return}wm(FC.j?'Forecast loaded. Check the time, then fill the HARP.':`Winds worked out up to ${top.toLocaleString('en-US')} ft.`);$('man').hidden=true;$('fc').scrollIntoView({block:'nearest',behavior:UI.still?'auto':'smooth'})}else wm('These winds do not reach 1,000 ft above ground.',1)}catch(e){FC=null;$('fc').hidden=true;wm(e.message,1)}}
+window.onWinds=(ok,t)=>ok?got(t):wm('Could not get the forecast: '+t,1);
+window.onPlace=(ok,a,o)=>{if(!ok)return wm(a,1);$('la').value=a;$('lo').value=o;$('el').value='';$('get').click()};
+$('gps').onclick=()=>{wm('Finding your location...');P.place()};
+$('get').onclick=async()=>{const p=place();if(!p)return;const u=Wind.url(...p);$('lnk').href=u;wm('Getting the forecast...');if(P)return P.winds(u);try{const q=await fetch(u);got(await q.text())}catch{wm('This page cannot reach the weather service by itself. Three quick steps:');$('man').hidden=false}};
+let pt;$('ps').oninput=()=>{clearTimeout(pt);pt=setTimeout(()=>{const t=$('ps').value;if(t.trim()){got(t);if(FC?.j)$('ps').value=''}},300)};
+$('hr').onchange=tab;$('el').oninput=tab;$('hrs').oninput=()=>{$('hr').value=$('hrs').value;tab()};
+$('fill').onclick=()=>{const ex=num(S.exit)||20000,u=TB.filter(r=>r.a<=ex);if(!u.length)return wm('The exit height is below 1,000 ft.',1);
+ finish('rel');const was=M.rel;S.winds=u.slice().reverse().map(r=>W(r.a,r.v,r.d));S.ex=null;winds();M.rel=null;run();show('map');fit();reDraw();if(was)glideFrom(was);UI.sfx('done');
+ const top=u[u.length-1].a;if(top<ex-1000)mt(`Winds reach only ${top.toLocaleString('en-US')} ft.`);else mt(`Filled ${u.length} winds. The exit is set to the best point for them.`)};
+$('cpw').onclick=async()=>{const t=TB.map(r=>`${r.a}, ${r.d}, ${r.v}`).join('\n');try{await copyText(t);wm('Copied.')}catch{wm('Copying was blocked here.',1)}};
+try{const q=JSON.parse(localStorage.getItem('harp-place'));if(q)[$('la').value,$('lo').value,$('el').value]=q}catch{}
+
+// ==== drop map ====
+const AC={ALH:[12,140],'Mi-17':[24,165],'AN-32':[42,230],'C-295':[50,230]}; // seats, speed on the dial in km/h. ALH from the class notes, the rest examples
+const M0=()=>({ac:'ALH',tas:76,seats:12,sticks:1,gap:5,body:75,rig:20,kit:[['Rucksack',30,1],['Weapon',4,1],['Comn set',5,1],['Navigation board',2,1],['Oxygen set',6,0],['Night and other kit',3,0]],glide:3,v0:25,vw:163,res:1000,err:150,dz:[0,0],rel:null,o:null,lay:LIVE?'sat':'world',tool:'rel'});
+let M,V=null,Q=null,pic=null,cal=null,side='air';const TL=new Map();
+const ll=p=>M.o?[M.o[0]+p[1]/111320,M.o[1]+p[0]/(111320*Math.cos(M.o[0]*Math.PI/180))]:null;
+const xy=(la,lo)=>[(lo-M.o[1])*111320*Math.cos(M.o[0]*Math.PI/180),(la-M.o[0])*111320];
+const auw=()=>nn(M.body,0)+nn(M.rig,0)+M.kit.reduce((a,k)=>a+(k[2]?nn(k[1],0):0),0);
+function solve(){const ex=nn(S.exit,0)*FT,op=Math.min(ex,nn(S.open,nn(S.exit,0))*FT),el=FC?.j?.elevation,ele=num($('el').value);const o={exit:ex,open:op,elev:(ele!==null?ele*FT:el??M.el??0),winds:S.winds,run:nn(S.run,0),tas:Math.max(10,nn(M.tas,90)),n:Math.max(1,Math.round(nn(S.n,1))),gap:Math.max(0,nn(M.gap,2)),auw:Math.max(40,auw()),glide:Math.max(.5,nn(M.glide,3)),v0:Math.max(5,nn(M.v0,25)),vw:Math.max(40,nn(M.vw,163)),res:nn(M.res,1000)*FT,err:nn(M.err,150),dz:M.dz,rel:M.rel||[0,0]};if(ex<300)return null;let q=Plan.solve(o);if(!M.rel){M.rel=q.best;o.rel=M.rel;q=Plan.solve(o)}q.o=o;return q}
+function checks(){const o=Q.o,c=[],k=(s,t)=>c.push([s,t]),w=Q.o.auw,tot=o.n*Math.max(1,nn(M.sticks,1)),st=nn(M.seats,1);
+ k(w>204?2:0,w>204?`Heaviest jumper is ${Math.round(w)} kg, over the RA-1 limit of 204 kg`:`Heaviest jumper ${Math.round(w)} kg, within the RA-1 limit of 204 kg`);
+ if(o.exit/FT<4999)k(2,'Exit is below 5,000 ft, the lowest the maker recommends');if(o.open/FT<3499)k(2,'Opening is below 3,500 ft, the lowest the maker recommends');if((o.open+o.elev)/FT>25001)k(2,'Opening is above 25,000 ft over sea level, the RA-1 limit');if(nn(S.open,0)>nn(S.exit,0))k(2,'Opening height is above exit height');
+ if(!Q.W.n)k(2,'No winds entered. Fill them on the Winds screen');else{if(Q.W.top<o.exit-600)k(1,`Winds stop at ${nf(Q.W.top/FT)} ft. Above that the last wind is repeated`);k(FC?.j?0:1,FC?.j?`Forecast for ${Wind.label(FC.j,+$('hr').value||0)}`:'Check that the winds are for this place and time')}
+ k(o.n>st?2:0,o.n>st?`${o.n} jumpers in a stick, but ${st} seats`:`${tot} jumper${tot>1?'s':''} in ${nn(M.sticks,1)} stick${nn(M.sticks,1)>1?'s':''}: ${Math.ceil(tot/st)} lift${Math.ceil(tot/st)>1?'s':''} of ${M.ac}`);
+ if((o.exit+o.elev)/FT>=13000)k(1,'Oxygen plan needed as your SOP orders');if(Q.L>Q.rad*1.6)k(1,'The stick is too long for this release area. Shorten it or the gap');k(1,'The trial runs vary wind, glide and release point only. Hills, obstacles and malfunctions are not in them');return c}
+
+// ---- the controls in the drawer
+const thr=(id,l,v,max)=>`<div class="thr full"><label for="${id}">${l}</label><input type="range" min="0" max="${max}" step="500" data-for="${id}" value="${esc(v)}" aria-label="${l}"><input id="${id}" type="number" step="any" inputmode="decimal" value="${esc(v)}"></div>`;
+function panel(){
+ if(side==='chk'&&wide.matches)side='air';// on wide screens the checks are always in view
+ const p=$('mp');document.querySelectorAll('[data-sd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sd===side));
+ p.hidden=side==='num'||side==='chk';$('nums').hidden=side!=='num';$('mc').hidden=side!=='chk';
+ if(side==='air')p.innerHTML=`<div id="acs" class="seg" role="group" aria-label="Aircraft" style="margin-top:8px">${Object.keys(AC).map(a=>`<button data-ac="${a}" aria-pressed="${a===M.ac}">${a}</button>`).join('')}</div><div class="g2">${thr('s-exit','Exit height, ft AGL',S.exit,30000)}${thr('s-open','Opening height, ft AGL',S.open,25000)}${cell('m-tas','Drop speed, knots true',M.tas,5)}${cell('m-gap','Seconds between jumpers',M.gap,.5)}${cell('s-run','Run-in heading, true °',S.run,5)}</div><p class="note">Speeds and seats are examples. Use the crew’s figures.</p>`;
+ else if(side==='men')p.innerHTML=`<div class="g2">${cell('m-sticks','Sticks',M.sticks)}${cell('s-n','Jumpers in each stick',S.n)}${cell('m-seats','Seats in the aircraft',M.seats)}</div><div id="lifts"></div><div class="g2">${cell('m-body','Heaviest jumper, kg',M.body)}${cell('m-rig','Parachute, kg',M.rig)}</div><p style="font-weight:600;margin:18px 0 6px">Equipment carried</p>${M.kit.map((k,i)=>`<div class="kt"><label><input type="checkbox" data-kt="${i}" ${k[2]?'checked':''}>${esc(k[0])}</label><input type="number" step="any" inputmode="decimal" data-kw="${i}" value="${esc(k[1])}" aria-label="${esc(k[0])}, kg"><span>kg</span></div>`).join('')}<div class="row" style="justify-content:space-between;margin-top:14px"><b id="aw"></b><span class="note" style="margin:0">Limit 204 kg</span></div><div class="wt" aria-hidden="true"><i id="awb"></i><b></b></div><p class="note">Weights are examples. Put in the real ones.</p>`;
+ else if(side==='can')p.innerHTML=`<div class="g2">${cell('m-glide','Glide used for planning',M.glide,.1,'maker states 4 to 1')}${cell('m-res','Arrive over DZ by, ft AGL',M.res,100)}${cell('m-v0','Canopy speed, knots',M.v0,1,'at the weight beside')}${cell('m-vw','at all-up weight, kg',M.vw,1)}${cell('m-err','Release error, m',M.err,10,'typical')}</div><p class="note">The speed is an estimate, scaled from the maker’s figure for a smaller Intruder canopy. Replace it with your RA-1 figure.</p>`;
+ aw();
+}
+function aw(){
+ const e=$('aw');if(!e||side!=='men')return;const w=auw();e.textContent=`All-up weight ${Math.round(w)} kg`;
+ const b=$('awb');b.style.transform=`scaleX(${Math.min(1,w/240)})`;b.className=w>204?'over':'';
+ // seats filled, lift by lift
+ const n=Math.max(1,Math.round(nn(S.n,1))),tot=Math.min(240,n*Math.max(1,Math.round(nn(M.sticks,1)))),st=Math.max(1,Math.min(80,Math.round(nn(M.seats,1)))),L=Math.min(8,Math.ceil(tot/st));let h='';
+ for(let l=0;l<L;l++){h+=`<div class="lift"><span>Lift ${l+1}</span><div>`;for(let s=0;s<st;s++){const j=l*st+s;h+=`<i class="${j<tot?'s'+(Math.floor(j/n)%2):''}"></i>`}h+='</div></div>'}
+ $('lifts').innerHTML=h;
+}
+const put1=(e,t,live)=>{if(live)e.textContent=t;else UI.roll(e,t)};
+let lastBand=null;
+function verdict(live){
+ const q=Q,lamp=l=>{$('lr').className='lamp'+(l===2?' r':'');$('ly').className='lamp'+(l===1?' y':'');$('lg').className='lamp'+(l===0?' g':'')};
+ if(!q){lamp(-1);$('vdt').textContent='Enter an exit height';$('vdp').textContent='';$('vds').textContent='';$('fig').innerHTML='';$('mc').innerHTML='';$('mf').innerHTML='';$('cn').textContent='';return}
+ const c=checks(),bad=c.filter(x=>x[0]===2).length,lv=q.margin<0||q.pct<70?2:q.pct<95?1:0;
+ lamp(bad&&lv<2?1:lv);
+ $('vdt').textContent=lv===2?'Unlikely to reach the DZ':lv===1?'Marginal':'Likely to reach the DZ';
+ $('vdt').className=lv===2?'stop-t':'';
+ const t=(q.pct>99?'over 99':q.pct)+'%';if($('vdp').textContent!==t)$('vdp').innerHTML=q.pct>99?'<small>over</small> 99%':t;
+ $('vds').innerHTML=`<span>of 800 trial runs got the whole stick there. ${q.margin>=0?`${km1(q.margin)} to spare`:`${km1(-q.margin)} short`} for the worst-placed jumper. </span>${bad?'<b class="stop-t">Fix the red checks below first.</b> ':''}<em>Estimate. Hills, obstacles and malfunctions are not in it.</em>`;
+ $('cn').textContent=bad||'';$('cn').className=bad?'cnt':'';if(bad)$('cn').setAttribute('aria-label',`, ${bad} red`);
+ // no winds: nothing to promise yet
+ if(!q.W.n){lamp(-1);$('vdt').textContent='Enter the winds first';$('vdt').className='';$('vdp').textContent='';$('vds').textContent='Without winds the map only shows still air.'}
+ if(lastBand!==null&&lastBand!==lv&&live)UI.sfx(lv===0?'latch':'unlatch');lastBand=lv;
+ // big live figures
+ figs(live);
+ const f=Plan.add(M.rel,M.dz,-1),w1=windOf(q.W(1000*FT)),mag=nn(S.md,0);
+ if(live&&side!=='num'&&side!=='chk'&&!wide.matches)return;
+ const w=q.a.m<q.b.m?q.a:q.b,r=(a,b)=>`<dt>${a}</dt><dd>${b}</dd>`;
+ $('mf').innerHTML=r('Free fall',q.F.ff<1?'None, opens at exit':q.F.ff.toFixed(0)+' s')+r('Under canopy to the DZ',w.ah!==null?mmss(Plan.drift(q.o,q.W,q.F.h,w.ah).t):'Cannot reach it')+r('Height on arrival over the DZ',w.ah!==null?nf(ft(w.ah))+' ft':'Lands short')+r('Compass heading to steer, first jumper',q.a.hd!==null?dg(n360(q.a.hd-mag))+(mag?' magnetic':' true'):'-')+r('Canopy range, best and worst way',km1(q.down)+' and '+km1(q.up))+r('Stick length on the ground',km1(q.L))+(M.o?r('Release point',ll(M.rel).map(x=>x.toFixed(4)).join(', '))+r('DZ',ll(M.dz).map(x=>x.toFixed(4)).join(', ')):'')+r('Release from the DZ',`${km1(Plan.len(f))} at ${dg(Plan.az(f))} true`)+r('Wind at 1,000 ft',`${w1.v} kt from ${dg(w1.d)}`);
+ $('mc').innerHTML=c.map(x=>`<li class="k${x[0]}">${esc(x[1])}</li>`).join('');
+}
+// four figures under the verdict. On a phone they read the way down while the tape pointer is away from the exit
+function figs(live){
+ const q=Q,g=$('fig'),f=Plan.add(M.rel,M.dz,-1),w1=windOf(q.W(1000*FT)),mag=nn(S.md,0),way=scr!==null&&!wide.matches,j=way?spot():null;
+ const Z=way?[['Height',nf(Math.round(scr/50)*50)+' ft',j.say.split(',')[0].toLowerCase().replace(/\bdz\b/g,'DZ')],['After exit',Math.floor(j.t/60)+':'+String(Math.floor(j.t%60)).padStart(2,'0'),'first jumper'],['To the DZ',j.far<5?'0 m':km1(j.far),'estimate'],['Wind',j.w.v+' kt',`from ${dg(j.w.d)}`]]:[['From DZ',km1(Plan.len(f)),`${dg(Plan.az(f))} true`],['To steer',q.a.hd!==null?dg(n360(q.a.hd-mag)):'-',q.a.hd===null?'cannot reach':mag?'magnetic':'true'],['Over DZ',q.a.ah!==null?nf(ft(q.a.ah))+' ft':'-',q.a.ah!==null?'first jumper':'lands short'],['At 1,000 ft',w1.v+' kt',`from ${dg(w1.d)}`]];
+ if(!g.children.length)g.innerHTML=Z.map(()=>'<div><span></span><b></b><i style="font-style:normal"></i></div>').join('');
+ g.classList.toggle('way',way);
+ Z.forEach((x,i)=>{const e=g.children[i].children,same=e[0].textContent===x[0];if(!same)e[0].textContent=x[0];put1(e[1],x[1],live||way||!same);if(e[2].textContent!==x[2])e[2].textContent=x[2]});
+}
+
+// ---- drawer: peek, half, full on a phone. A side panel on wide screens
+const D={s:'peek',y:0,snap:{peek:0,half:0,full:0}};
+function dock(){
+ const top=$('top');frame.style.setProperty('--th',top.offsetTop+top.offsetHeight+8+'px');
+ const d=$('drawer');if(view!=='map')return;
+ if(wide.matches){frame.classList.add('peek');frame.style.setProperty('--dh','0px');$('body').style.paddingBottom='';return refit()}
+ const h=frame.clientHeight,full=h-top.offsetTop-top.offsetHeight-12;d.style.height=full+'px';
+ const was=frame.classList.contains('peek');frame.classList.add('peek');const tabs=$('sg'),peek=(h>=640?tabs.offsetTop+tabs.offsetHeight+12:tabs.offsetTop);frame.classList.toggle('peek',was);
+ D.snap={peek:full-peek,half:Math.max(0,Math.min(full-peek-120,full-Math.max(h*.62,peek+150))),full:0};
+ D.h=full;setD(D.s,1);
+}
+function setD(s,now){
+ const was=D.s;D.s=s;D.y=D.snap[s];const d=$('drawer');
+ d.style.transition=now||UI.still?'none':'transform .34s var(--out)';d.style.transform=`translateY(${D.y}px)`;
+ frame.classList.toggle('peek',s==='peek');$('body').style.paddingBottom=D.y+'px';
+ $('grip').setAttribute('aria-expanded',s!=='peek');$('grip').setAttribute('aria-label',s==='full'?'Hide the controls':s==='half'?'Show more of the controls':'Show the controls');
+ frame.style.setProperty('--dh',D.h-Math.max(D.snap.half,D.y)+'px');
+ if(s!==was){if(s==='peek')$('body').scrollTop=0;else closeWE();UI.sfx(s==='peek'?'back':'move')}
+ refit();
+}
+{const h=$('dh');let g=null,skip=0;
+ h.addEventListener('pointerdown',e=>{if(wide.matches||e.button)return;g={y:e.clientY,d:D.y,t:e.timeStamp,l:e.clientY,v:0,on:0}});
+ addEventListener('pointermove',e=>{if(!g)return;const m=e.clientY-g.y;if(!g.on){if(Math.abs(m)<7)return;g.on=1;try{h.setPointerCapture(e.pointerId)}catch{}$('drawer').style.transition='none'}
+  g.v=mix(g.v,(e.clientY-g.l)/Math.max(1,e.timeStamp-g.t),.5);g.l=e.clientY;g.t=e.timeStamp;D.y=Math.max(0,Math.min(D.snap.peek+16,g.d+m));$('drawer').style.transform=`translateY(${D.y}px)`});
+ const end=()=>{if(!g)return;const on=g.on,to=D.y+g.v*170;g=null;if(!on)return;skip=performance.now();const s=Object.keys(D.snap).sort((a,b)=>Math.abs(D.snap[a]-to)-Math.abs(D.snap[b]-to))[0];setD(s)};
+ addEventListener('pointerup',end);addEventListener('pointercancel',end);
+ // a drag that started on a key must not press it
+ h.addEventListener('click',e=>{if(performance.now()-skip<350){e.stopPropagation();e.preventDefault();return}if(wide.matches)return;if(e.target.closest('#grip'))setD(D.s==='peek'?'half':D.s==='half'?'full':'peek');else if(!e.target.closest('button'))setD(D.s==='peek'?'half':'peek')},true);
+ $('grip').addEventListener('keydown',e=>{const L=['peek','half','full'],i=L.indexOf(D.s)+(e.key==='ArrowUp'?1:e.key==='ArrowDown'?-1:0);if((e.key==='ArrowUp'||e.key==='ArrowDown')&&L[i]){e.preventDefault();setD(L[i])}});
+}
+
+// ---- map view. V: centre in metres and pixels per metre. auto: the map still shows everything, so it may refit itself
+const cv=()=>$('mcv');
+function insets(){
+ const w=cv().clientWidth,h=cv().clientHeight,peek=frame.classList.contains('peek'),th=parseFloat(frame.style.getPropertyValue('--th'))||66;
+ const wind=WE.i>=0;if(wide.matches)return{l:wind&&w>720?430:158,r:$('keys').offsetWidth+22,t:th+6,b:78,w,h};
+ const dh=D.h-Math.max(D.snap.half,D.y);return peek?{l:96,r:$('keys').offsetWidth>60?76:52,t:th,b:dh+(wind?218:70),w,h}:{l:12,r:12,t:th+4,b:dh+10,w,h}}
+function fitTo(){
+ if(!cv().clientWidth||!Q||!M.rel)return null;const I=insets(),B=[[Q.lar,Q.rad],[Q.a.c,Q.rad],[M.dz,200],[M.rel,200],[Q.b.ex,200]];let b=[1e9,1e9,-1e9,-1e9];
+ for(const[p,r]of B)b=[Math.min(b[0],p[0]-r),Math.min(b[1],p[1]-r),Math.max(b[2],p[0]+r),Math.max(b[3],p[1]+r)];
+ const k=Math.max(3e-5,Math.min((I.w-I.l-I.r-16)/(b[2]-b[0]),(I.h-I.t-I.b-48)/(b[3]-b[1])));
+ return{x:(b[0]+b[2])/2-(I.l-I.r)/2/k,y:(b[1]+b[3])/2+(I.t-I.b)/2/k,k,auto:1}}
+function cam(to,ms){
+ const a=V;if(!a||!ms){stopT('cam');V=to;return reDraw()}
+ // keep the picture steady: move so that the scale changes evenly
+ tween('cam',ms,e=>{if(e>=1)V={...to};else{const k=a.k*Math.pow(to.k/a.k,e),u=Math.abs(1/a.k-1/to.k)>1e-9?(1/a.k-1/k)/(1/a.k-1/to.k):e;V={x:mix(a.x,to.x,u),y:mix(a.y,to.y,u),k,auto:to.auto}}reDraw()})}
+function fit(ms=0){const t=fitTo();if(t)cam(t,ms)}
+const refit=()=>{if(V?.auto&&!cal)fit(320);else reDraw()};
+const px=p=>{const c=cv();return[c.clientWidth/2+(p[0]-V.x)*V.k,c.clientHeight/2-(p[1]-V.y)*V.k]};
+const un=(x,y)=>{const c=cv();return[V.x+(x-c.clientWidth/2)/V.k,V.y-(y-c.clientHeight/2)/V.k]};
+function zoomed(f,p){const I=insets(),v={...V,auto:0};p=p||[(I.l+I.w-I.r)/2,(I.t+I.h-I.b)/2];const k=Math.max(3e-5,Math.min(3,V.k*f)),dx=p[0]-I.w/2,dy=p[1]-I.h/2;v.x+=dx/V.k-dx/k;v.y-=dy/V.k-dy/k;v.k=k;return v}
+function zoom(f,p,ms){finish('cam');cam(zoomed(f,p),ms)}
+
+const LIVE=!!P||location.protocol==='file:',EO='https://tiles.maps.eox.at/wmts/1.0.0/',ov=(z,x,y)=>`${EO}overlay_bright_3857/default/g/${z}/${y}/${x}.png`;
+const YDAY=new Date(Date.now()-864e5).toISOString().slice(0,10),URLS=!LIVE?{}:{day:[(z,x,y)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${YDAY}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`,9,'NASA GIBS, NOAA-20 satellite, '+YDAY,ov],sat:[(z,x,y)=>`${EO}s2cloudless_3857/default/g/${z}/${y}/${x}.jpg`,14,'Sentinel-2 cloudless by EOX (modified Copernicus data 2016, 2017), © OpenStreetMap',ov],...(P?{street:[(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,18,'© OpenStreetMap contributors'],terrain:[(z,x,y)=>`https://a.tile.opentopomap.org/${z}/${x}/${y}.png`,16,'© OpenStreetMap, OpenTopoMap (CC-BY-SA)']}:{relief:[(z,x,y)=>`${EO}terrain-light_3857/default/g/${z}/${y}/${x}.jpg`,14,'Terrain by EOX, © OpenStreetMap contributors',ov]})};
+
+// built-in world map: 15 degree cells beside the page, coordinates in thousandths of a degree
+const WM={},BC=['land','lake','urban','river','rail','r2','r1','state','edge'];
+const rd=async n=>JSON.parse(P?.asset?P.asset('map/'+n+'.json'):await(await fetch('map/'+n+'.json')).text());
+const GR={},rc=n=>{if(n==='world')return rd(n);const[i,j]=n.split('_'),k='g'+(i>>1)+'_'+(j>>1);return(GR[k]??=rd(k)).then(o=>o[n])};
+function cell_(n){if(WM[n])return WM[n].p?WM[n]:null;WM[n]={};rc(n).then(o=>{const c={p:{},town:o.town||[],air:o.air||[]};for(const k of BC){if(!o[k]?.length)continue;const q=new Path2D,one=(a,z)=>{let x=a[0],y=a[1];q.moveTo(x,y);for(let i=2;i<a.length;i+=2)q.lineTo(x+=a[i],y+=a[i+1]);if(z)q.closePath()};for(const a of o[k])Array.isArray(a[0])?a.forEach(b=>one(b,1)):one(a);c.p[k]=q}WM[n]=c;reDraw()}).catch(()=>{WM[n]={bad:1}});return null}
+// night colors: the land is quiet so that the plan stands out
+const NT={sea:'#0b1720',land:'#1b1717',town:'#2b2322',river:'#24475c',r2:'#453a35',rail:'#5a4e4c',case:'#0e0b0c',r1:'#6e5a48',state:'#57494b',edge:'#8d7d7a',name:'#b3a69d',big:'#d8ccc1',air:'#7f95a8'};
+let IDX=null;
+function world(g,w,h){
+ if(!M.o||typeof fetch!=='function')return false;if(IDX===null){IDX=[];rd('index').then(a=>{IDX=new Set(a);reDraw()}).catch(()=>{IDX=0;reDraw()});return false}if(IDX===0||!IDX.size)return false;
+ const a=ll(un(0,0)),b=ll(un(w,h)),near=(b[1]-a[1])<12,L=[];if(near){for(let i=Math.floor((a[1]+180)/15);i<=Math.floor((b[1]+180)/15);i++)for(let j=Math.floor((b[0]+90)/15);j<=Math.floor((a[0]+90)/15);j++){const n=((i%24)+24)%24+'_'+j;if(IDX.has(n)){const c=cell_(n);if(c)L.push(c)}}}else{const c=cell_('world');if(c)L.push(c)}
+ g.fillStyle=NT.sea;g.fillRect(0,0,w,h);const O=px(xy(0,0)),X=px(xy(0,1)),Y=px(xy(1,0)),m=new DOMMatrix([(X[0]-O[0])/1000,0,0,(Y[1]-O[1])/1000,O[0],O[1]]),pt=(c,k)=>{if(!c.p[k])return null;const q=new Path2D;q.addPath(c.p[k],m);return q},st=(k,s,l,d)=>{g.strokeStyle=s;g.lineWidth=l;g.setLineDash(d||[]);for(const c of L){const q=pt(c,k);if(q)g.stroke(q)}g.setLineDash([])},fl=(k,s)=>{g.fillStyle=s;for(const c of L){const q=pt(c,k);if(q)g.fill(q,'evenodd')}};
+ const kmw=w/V.k/1000;g.lineJoin='round';fl('land',NT.land);fl('urban',NT.town);fl('lake',NT.sea);if(near){st('river',NT.river,kmw<200?2.6:1.3);if(kmw<500)st('r2',NT.r2,kmw<120?3:1.4);st('rail',NT.rail,1.3,[6,4]);if(kmw<250)st('r1',NT.case,6);st('r1',NT.r1,kmw<250?3:1.3)}st('state',NT.state,1.1,[7,4,2,4]);st('edge',NT.edge,1.5);
+ const used=[],lab=(t,x,y,z,b)=>{const W=t.length*z*.55+10;if(used.some(u=>Math.abs(u[1]-y)<z+3&&x<u[0]+u[2]&&u[0]<x+W))return false;used.push([x,y,W]);g.font=`${b?600:500} ${z}px "Sofia Sans",sans-serif`;g.textAlign='left';g.lineWidth=3;g.strokeStyle='#120e0f';g.strokeText(t,x+7,y+5);g.fillStyle=b?NT.big:NT.name;g.fillText(t,x+7,y+5);return true};let n=0;
+ for(const c of L){if(near&&kmw<400)for(const q of c.air){const x=m.a*q[1]+m.e,y=m.d*q[2]+m.f;if(x<0||y<0||x>w||y>h)continue;g.fillStyle=NT.air;g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillRect(-3.500,-3.500,7,7);g.restore();lab((q[0]+' airport').replace(/ (airport|airfield) airport$/i,' $1'),x,y,14)}for(const q of c.town){if(n>60)break;const x=m.a*q[1]+m.e,y=m.d*q[2]+m.f;if(x<0||y<0||x>w||y>h)continue;const big=q[3]>200000;if(lab(q[0],x,y,big?16:14,big)){n++;g.fillStyle='#120e0f';g.strokeStyle=big?NT.big:NT.name;g.lineWidth=1.6;g.beginPath();g.arc(x,y,big?3.6:2.6,0,7);g.fill();g.stroke()}}}
+ return true}
+function tiles(g,w,h){if(!M.o||!URLS[M.lay])return;const U=URLS[M.lay];
+ for(const fu of[U[0],U[3]].filter(Boolean)){const R=Math.PI/180,mpp=1/V.k,z=Math.max(2,Math.min(U[1],Math.round(Math.log2(156543.03*Math.cos(M.o[0]*R)/mpp)))),n=2**z,X=lo=>(lo+180)/360*n,Y=la=>(1-Math.asinh(Math.tan(la*R))/Math.PI)/2*n,La=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))/R,a=ll(un(0,0)),b=ll(un(w,h));
+  for(let x=Math.floor(X(a[1]));x<=Math.floor(X(b[1]));x++)for(let y=Math.max(0,Math.floor(Y(a[0])));y<=Math.min(n-1,Math.floor(Y(b[0])));y++){const k=(fu===ov?'ov':M.lay)+z+'/'+x+'/'+y;let i=TL.get(k);if(!i){i=new Image;i.onload=()=>{i.ok=1;reDraw()};i.onerror=()=>{i.bad=1;mt('Some map tiles did not load. Check the internet connection.')};i.src=fu(z,(x%n+n)%n,y);TL.set(k,i);if(TL.size>700)TL.delete(TL.keys().next().value)}if(i.ok){const p=px(xy(La(y),x/n*360-180)),q=px(xy(La(y+1),(x+1)/n*360-180));g.drawImage(i,p[0],p[1],q[0]-p[0]+(fu===ov?0:.6),q[1]-p[1]+(fu===ov?0:.6))}}}
+ // daytime tiles turned to night: photo dimmed, paper maps turned over
+ const lay=(m,c,a=1)=>{g.globalCompositeOperation=m;g.globalAlpha=a;g.fillStyle=c;g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over';g.globalAlpha=1};
+ if(M.lay==='sat'||M.lay==='day'){if(!mk)lay('multiply','#a39a99')}else{lay('saturation','#808080',.8);lay('difference','#ffffff');lay('multiply','#a39894')}
+}
+
+// ---- drawing. The ground and the plan are separate layers, so dragging a marker does not redraw the ground
+let rq=0,needG=0;
+const ask=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;if(needG){needG=0;paint()}plan()})};
+const reDraw=()=>{needG=1;ask()},rePlan=ask;
+function sheetOf(c,max=2){const w=c.clientWidth,h=c.clientHeight;if(!w)return null;const D=Math.min(max,devicePixelRatio||1),W=Math.round(w*D),H=Math.round(h*D);if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d');g.setTransform(D,0,0,D,0,0);return[g,w,h]}
+function paint(){
+ const q=sheetOf($('mbase'));if(!q)return;const[g,w,h]=q;
+ if(cal){g.fillStyle=C.dark;g.fillRect(0,0,w,h);const H=h-130,s=Math.min(w/pic.width,H/pic.height),ox=(w-pic.width*s)/2,oy=(H-pic.height*s)/2;cal.t=[ox,oy,s];g.drawImage(pic,ox,oy,pic.width*s,pic.height*s);return}
+ if(!V)fit();if(!V)return;g.fillStyle=URLS[M.lay]&&M.lay!=='sat'&&M.lay!=='day'?'#ded8d0':'#141011';g.fillRect(0,0,w,h);
+ const im=M.pic&&pic&&M.lay==='pic';if(im){const p=px([M.pic.x,M.pic.y]),s=M.pic.m*V.k;g.drawImage(pic,p[0],p[1],pic.width*s,pic.height*s);g.globalCompositeOperation='multiply';g.fillStyle='#aca19c';g.fillRect(0,0,w,h);g.globalCompositeOperation='source-over'}
+ const wd=M.lay==='world'&&world(g,w,h);tiles(g,w,h);
+ const lim=wide.matches?165:122;let t=10**Math.floor(Math.log10(lim/V.k));for(const m of[5,2])if(t*m*V.k<lim){t*=m;break}
+ if(M.lay==='grid'||!(im||wd||M.o&&URLS[M.lay])){g.strokeStyle='#332a2b';g.lineWidth=1;g.beginPath();const a=un(0,h),b=un(w,0);for(let x=Math.ceil(a[0]/t)*t;x<b[0];x+=t){const q=px([x,0])[0];g.moveTo(q,0);g.lineTo(q,h)}for(let y=Math.ceil(a[1]/t)*t;y<b[1];y+=t){const q=px([0,y])[1];g.moveTo(0,q);g.lineTo(w,q)}g.stroke()}
+ $('scb').style.width=t*V.k+'px';$('sct').textContent=t>=1000?t/1000+' km':t+' m';
+ const cr=wd?'Natural Earth, GeoNames':M.o&&URLS[M.lay]?.[2]||'',wait=URLS[M.lay]&&[...TL.values()].some(i=>!i.ok&&!i.bad);
+ $('cr').textContent=(wait?'Loading the map. ':'')+(!wide.matches&&cr.length>50?cr.slice(0,cr.indexOf(' ('))+', © OpenStreetMap':cr);
+}
+const font=(g,z,b)=>g.font=b?`800 ${z}px "Sofia Sans Extra Condensed","Arial Narrow",sans-serif`:`600 ${z}px "Sofia Sans",sans-serif`;
+function txt(g,s,x,y,z=15,al='left',c=C.ink,b=0){font(g,z,b);g.textAlign=al;g.lineWidth=5;g.lineJoin='round';g.strokeStyle='#0e0b0cee';g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)}
+// words written along a circle, outside its edge. mid: bearing of the middle of the words
+function arcText(g,s,q,r,mid,c){
+ font(g,15);g.textAlign='center';const wd=[...s].map(x=>g.measureText(x).width),tot=wd.reduce((a,b)=>a+b,0);if(r<60||tot/r>2.7)return;
+ const low=mid>90&&mid<270,rr=low?r+17:r+7,sg=low?-1:1;let a=mid*Math.PI/180-sg*tot/rr/2;g.lineWidth=4;g.strokeStyle='#0e0b0cd9';g.fillStyle=c;const put=[];
+ [...s].forEach((x,i)=>{a+=sg*wd[i]/2/rr;put.push([x,a]);a+=sg*wd[i]/2/rr});
+ for(const pass of[0,1])for(const[x,b]of put){g.save();g.translate(q[0]+rr*Math.sin(b),q[1]-rr*Math.cos(b));g.rotate(b+(low?Math.PI:0));pass?g.fillText(x,0,0):g.strokeText(x,0,0);g.restore()}
+}
+const HELI={ALH:1,'Mi-17':1};
+const SHAPE={plane:new Path2D('M0-17C2-17 2.600-13 2.600-9V-5L18 0V4L2.600 2.500L2 11L7 14V17L0 15.500L-7 17V14L-2 11L-2.600 2.500L-18 4V0L-2.600-5V-9C-2.600-13-2-17 0-17Z'),heli:new Path2D('M0-12C4-12 5-7 5-2C5 3 2.500 5 1.500 7L1.200 16H4V18.500H-4V16H-1.200L-1.500 7C-2.500 5-5 3-5-2C-5-7-4-12 0-12Z'),rotor:new Path2D('M-15-17L15 11M15-17L-15 11'),wing:new Path2D('M-15 2C-15-3-13-5-9-6C-4-7.500 4-7.500 9-6C13-5 15-3 15 2C9-1-9-1-15 2Z')};
+let drag=null,RR=58;
+function plan(){
+ const s=sheetOf($('mcv'));if(!s)return;const[g,w,h]=s;g.clearRect(0,0,w,h);tape();fxGo();
+ if(cal){const[ox,oy,k]=cal.t||[0,0,1];cal.p.forEach((p,i)=>mark(g,[ox+p[0]*k,oy+p[1]*k],i?'2':'DZ',1));return}
+ if(!V||!Q)return;zoneDraw(g);if(mk)return;RR=Math.max(40,Math.min(58,Q.rad*V.k*.5));
+ const line=(a,s,lw,d)=>{g.beginPath();a.forEach((p,i)=>{const q=px(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.setLineDash(d||[]);g.strokeStyle=s;g.lineWidth=lw;g.lineJoin=g.lineCap='round';g.stroke();g.setLineDash([]);g.lineCap='butt'};
+ const circ=(p,r,f,s,d,lw=2.500)=>{const q=px(p);g.beginPath();g.arc(q[0],q[1],Math.max(1,r*V.k),0,7);if(f){g.fillStyle=f;g.fill()}g.setLineDash([]);g.lineWidth=lw+3;g.strokeStyle='#0e0b0c80';g.stroke();g.setLineDash(d||[]);g.lineWidth=lw;g.strokeStyle=s;g.stroke();g.setLineDash([]);return q};
+ const j=spot(),moving=scr!==null&&j;
+ // where you can exit, and where this exit can reach
+ const q1=circ(Q.lar,Q.rad,'#5bcb8824',C.go),r=Q.rad*V.k;
+ if(r>30){g.strokeStyle=C.go;g.lineWidth=1.500;g.beginPath();for(let a=0;a<360;a+=10){const u=Plan.dir(a),i=r-(a%30?6:11);g.moveTo(q1[0]+u[0]*r,q1[1]-u[1]*r);g.lineTo(q1[0]+u[0]*i,q1[1]-u[1]*i)}g.stroke()}
+ const q2=px(Q.a.c);if(!moving)circ(Q.a.c,Q.rad,'#86b9dc12',C.sky,[10,7]);
+ else if(j.r>0)circ(j.c,j.r,'#86b9dc22',C.sky,[10,7]);
+ const v=[q1[0]-q2[0],q1[1]-q2[1]],m1=Math.hypot(...v)<14?0:Plan.az([v[0],-v[1]]);
+ arcText(g,'Exit anywhere here to reach the DZ',q1,r,m1,C.go);
+ if(!moving)arcText(g,'Where you can reach from this exit',q2,r,n360(m1+180),C.sky);
+ // the way down: dotted in free fall, solid under canopy
+ for(const p of Q.o.n>1?[Q.b,Q.a]:[Q.a]){const A=p===Q.a;line([p.ex,p.op],C.dark,5.500);line([p.ex,p.op],C.ink,2.800,[1,7]);const f=p.path?.map(p=>[p[0],p[1]])||short(p);line(f,'#0e0b0ccc',A?8:6);line(f,p.path?A?C.sand:'#a58d68':C.stop,A?4:2.500,p.path?0:[9,6]);if(!p.path&&A){const e=px(f[f.length-1]);g.strokeStyle=C.stop;g.lineWidth=3;g.beginPath();g.moveTo(e[0]-6,e[1]-6);g.lineTo(e[0]+6,e[1]+6);g.moveTo(e[0]+6,e[1]-6);g.lineTo(e[0]-6,e[1]+6);g.stroke();txt(g,'Lands short',e[0]+12,e[1]+5,15,'left',C.stop)}}
+ if(Q.a.path&&!moving){let nx=Math.floor(Q.a.path[0][2]/FT/2000)*2000,lp=null;for(const p of Q.a.path)if(p[2]/FT<=nx){const q=px(p);if(!lp||Math.hypot(q[0]-lp[0],q[1]-lp[1])>46){g.beginPath();g.arc(q[0],q[1],4.500,0,7);g.fillStyle=C.dark;g.fill();g.lineWidth=2.500;g.strokeStyle=C.sand;g.stroke();const z=px(M.dz),e=px(M.rel),dz=Math.hypot(q[0]-z[0],q[1]-z[1]),lf=dz<100&&z[0]>q[0]||Math.abs(e[0]-q[0])<90&&e[0]>q[0];if(dz>30&&Math.hypot(q[0]-e[0],q[1]-e[1])>RR+6)txt(g,nf(nx)+' ft',q[0]+(lf?-10:10),q[1]+5,17,lf?'right':'left',C.sand,1);lp=q}nx-=2000}}
+ // the stick on the ground track, one dot for each jumper when there is room
+ const u=Plan.dir(Q.o.run),R1=px(M.rel);if(Q.o.n>1){line([Q.a.ex,Q.b.ex],C.dark,8);line([Q.a.ex,Q.b.ex],C.ink,3);if(Q.gap*V.k>7)for(let k=1;k<Q.o.n;k++){const e=px(Plan.add(M.rel,u,Q.gap*k));g.beginPath();g.arc(e[0],e[1],3.500,0,7);g.fillStyle=C.ink;g.fill();g.lineWidth=1.500;g.strokeStyle=C.dark;g.stroke()}}
+ if(R&&!R.bad.length){const m=px(Plan.add(M.dz,[R.E.x,R.E.y]));g.save();g.translate(m[0],m[1]);g.rotate(Math.PI/4);g.fillStyle=C.dark;g.strokeStyle=C.soft;g.lineWidth=2.500;g.fillRect(-6,-6,12,12);g.strokeRect(-6,-6,12,12);g.restore();const lf=R1[0]>m[0]+4&&m[0]>(wide.matches?230:190);if(Math.hypot(R1[0]-m[0],R1[1]-m[1])>78)txt(g,'Manual HARP',m[0]+(lf?-13:13),m[1]+5,15,lf?'right':'left',C.soft)}
+ if(ME&&M.o){const q=px(xy(...ME));g.beginPath();g.arc(q[0],q[1],17,0,7);g.fillStyle='#86b9dc40';g.fill();g.beginPath();g.arc(q[0],q[1],7.500,0,7);g.fillStyle=C.sky;g.fill();g.lineWidth=2.500;g.strokeStyle=C.ink;g.stroke();if(Math.hypot(q[0]-px(M.dz)[0],q[1]-px(M.dz)[1])>30)txt(g,'Me',q[0],q[1]+34,16,'center',C.sky)}
+ ring(g,R1,u);mark(g,px(M.dz),'DZ',M.tool==='dz');ship(g,R1);
+ if(moving)jumper(g,px(j.p),j);
+ if(drag&&(drag.m==='rel'||drag.m==='dz')&&drag.mv>4){const p=drag.m==='rel'?R1:px(M.dz),f=Plan.add(M.rel,M.dz,-1),t=drag.m==='rel'?`${km1(Plan.len(f))} at ${dg(Plan.az(f))} from the DZ`:`Exit is ${km1(Plan.len(f))} at ${dg(Plan.az(f))}`;txt(g,t,Math.max(110,Math.min(w-110,p[0])),Math.max(90,p[1]-RR-26),21,'center',C.ink,1)}
+}
+// run-in ring round the exit: turn the arrow head
+function ring(g,q,u){
+ const on=drag?.m==='run';g.lineWidth=on?3:1.500;g.strokeStyle='#0e0b0ca0';g.beginPath();g.arc(q[0],q[1],RR,0,7);g.lineWidth=5;g.stroke();g.strokeStyle=on?C.ink:'#f4ede3a0';g.lineWidth=1.500;g.stroke();
+ g.beginPath();for(let a=0;a<360;a+=10){const d=Plan.dir(a),i=RR-(a%30?4:8);g.moveTo(q[0]+d[0]*RR,q[1]-d[1]*RR);g.lineTo(q[0]+d[0]*i,q[1]-d[1]*i)}g.stroke();
+ // the track flown to the exit, and the head to turn
+ const L=(a,b,c,lw,d)=>{g.beginPath();g.moveTo(q[0]+u[0]*a,q[1]-u[1]*a);g.lineTo(q[0]+u[0]*b,q[1]-u[1]*b);g.setLineDash(d||[]);g.lineWidth=lw;g.strokeStyle=c;g.stroke();g.setLineDash([])};
+ L(-RR-26,-20,C.dark,6);L(-RR-26,-20,C.ink,2.500,[8,5]);
+ g.save();g.translate(q[0]+u[0]*RR,q[1]-u[1]*RR);g.rotate(Q.o.run*Math.PI/180);g.beginPath();g.arc(0,0,on?19:15,0,7);g.fillStyle=C.dark;g.fill();g.beginPath();g.arc(0,0,on?16:12.500,0,7);g.fillStyle=C.ink;g.fill();g.beginPath();g.moveTo(0,-8);g.lineTo(6.500,5);g.lineTo(0,2);g.lineTo(-6.500,5);g.closePath();g.fillStyle=C.act;g.fill();g.restore();
+ const o=RR+(on?36:30);txt(g,dg(Q.o.run),q[0]+u[0]*o,q[1]-u[1]*o+7,on?30:20,'center',C.ink,1);
+}
+function ship(g,q){
+ const sel=M.tool==='rel';g.save();g.translate(q[0],q[1]);if(sel){g.beginPath();g.arc(0,0,25,0,7);g.fillStyle='#0e0b0c70';g.fill()}g.rotate(Q.o.run*Math.PI/180);g.lineJoin='round';
+ const heli=HELI[M.ac],p=heli?SHAPE.heli:SHAPE.plane;g.strokeStyle=C.dark;g.lineWidth=5;g.stroke(p);if(heli){g.lineWidth=6;g.stroke(SHAPE.rotor);g.strokeStyle=C.ink;g.lineWidth=2;g.stroke(SHAPE.rotor)}g.fillStyle=C.ink;g.fill(p);g.restore();txt(g,'Exit',q[0]+(Math.abs(Math.sin(Q.o.run*Math.PI/180))>.7?0:-24),q[1]+(Math.abs(Math.sin(Q.o.run*Math.PI/180))>.7?38:6),16,Math.abs(Math.sin(Q.o.run*Math.PI/180))>.7?'center':'right');
+}
+function mark(g,q,s,sel){
+ g.beginPath();g.arc(q[0],q[1],sel?17:14,0,7);g.fillStyle=C.dark;g.fill();g.beginPath();g.arc(q[0],q[1],sel?14:11,0,7);g.fillStyle=C.act;g.fill();g.lineWidth=2.500;g.strokeStyle=C.ink;g.stroke();g.beginPath();g.moveTo(q[0]-6,q[1]);g.lineTo(q[0]+6,q[1]);g.moveTo(q[0],q[1]-6);g.lineTo(q[0],q[1]+6);g.stroke();txt(g,s,q[0]+21,q[1]-9,20,'left',C.ink,1)}
+function jumper(g,q,j){
+ g.beginPath();g.arc(q[0],q[1],17,0,7);g.fillStyle='#0e0b0c90';g.fill();
+ if(j.can){g.save();g.translate(q[0],q[1]);g.rotate(j.hd*Math.PI/180);g.scale(1.200,1.200);g.strokeStyle=C.dark;g.lineWidth=4;g.stroke(SHAPE.wing);g.fillStyle=C.ink;g.fill(SHAPE.wing);g.beginPath();g.arc(0,5,3,0,7);g.fillStyle=C.sand;g.fill();g.restore()}
+ else{g.beginPath();g.arc(q[0],q[1],6,0,7);g.fillStyle=C.ink;g.fill();g.lineWidth=2.500;g.strokeStyle=C.act;g.stroke();g.beginPath();g.arc(q[0],q[1],12,0,7);g.strokeStyle=C.ink;g.lineWidth=2;g.stroke()}
+}
+
+// ---- the way down. scr: height in feet on the tape, or null when the pointer rests at the exit
+let scr=null;
+// steering straight at the DZ but not getting there: the line flown until landing
+function steer(p){const o=Q.o,d=Plan.drift(o,Q.W,Q.F.h,0).d,a=Plan.add(M.dz,Plan.add(p.op,d),-1),l=Plan.len(a);return l?[a[0]/l,a[1]/l]:[0,1]}
+function short(p){const o=Q.o,u=steer(p),t=Plan.drift(o,Q.W,Q.F.h,0).tr;return t.filter((x,i)=>i%6===0||i===t.length-1).map(x=>{const s=o.glide*(Q.F.h-x[0]);return[p.op[0]+x[1]+u[0]*s,p.op[1]+x[2]+u[1]*s]})}
+function spot(){
+ if(!Q)return null;const q=Q,o=q.o,a=q.a,h=Math.max(0,Math.min(o.exit,(scr??o.exit/FT)*FT)),H0=q.F.h;let p,t,say,can=1,hd=a.hd??Plan.az(steer(a));
+ if(h>=H0){p=mix2(a.ex,a.op,(o.exit-h)/Math.max(1,o.exit-H0));can=0;if(h>o.open+1){say='Free fall';t=h>o.exit-2?0:Plan.fall({...o,open:h},q.W,Plan.dir(o.run).map(x=>x*q.gs)).ff}else{say='Opening';t=q.F.ff+(q.F.t-q.F.ff)*(o.open-h)/Math.max(1,o.open-H0)}if(h>o.exit-2)say='At the exit'}
+ else{const d=Plan.drift(o,q.W,H0,h),s=o.glide*(H0-h),u=Plan.dir(hd);t=q.F.t+d.t;if(a.ah!==null&&h<a.ah){p=M.dz;say='Over the DZ, height to lose'}else{p=[a.op[0]+d.d[0]+u[0]*s,a.op[1]+d.d[1]+u[1]*s];say='Under canopy'}if(h<1)say=a.ah!==null?'On the DZ':'On the ground, short of the DZ'}
+ // what is still within reach from here, down to the arrival height
+ let r=0,c=p;if(can&&h>q.res){r=o.glide*(h-q.res);c=Plan.add(p,Plan.drift(o,q.W,h,q.res).d)}
+ return{h,p,t,say,can,hd,r,c,w:windOf(q.W(h)),far:Plan.len(Plan.add(M.dz,p,-1))}}
+
+// ---- height tape
+const T={key:'',top:36,bot:18,ex:0,h:0,L:[]},ty=a=>T.top+(1-a/T.ex)*(T.h-T.top-T.bot),ta=y=>Math.max(0,Math.min(T.ex,(1-(y-T.top)/(T.h-T.top-T.bot))*T.ex));
+function tape(){
+ const el=$('tape'),w=el.clientWidth,h=el.clientHeight;if(!w||h<60||!Q)return;
+ const ex=Q.o.exit/FT,op=Q.o.open/FT,L=S.winds.map((r,i)=>({i,a:num(r.a),v:num(r.v),d:num(r.d)})).filter(r=>r.a>0&&r.a<=ex+1&&r.v!==null&&r.d!==null).sort((a,b)=>b.a-a.a),key=[w,h,ex,op,WE.i,L.map(r=>r.i+','+r.a+','+r.v+','+r.d).join(';')].join('|');
+ T.ex=ex;T.h=h;T.L=L;
+ if(key!==T.key){T.key=key;
+  const x0=w>100?38:31,xa=x0+(w>100?26:21),k=(h-T.top-T.bot)/ex;let s=`<text x="${x0-4}" y="22" font-size="16" text-anchor="end" style="fill:${C.soft}">k ft</text><text x="${w-7}" y="22" font-size="16" text-anchor="end" style="fill:${C.soft}">kt</text>`;
+  const st=[1000,2000,5000,10000].find(x=>x*k>=24)||10000,fine=1000*k>5?1000:5000;
+  for(let a=0;a<=ex+1;a+=fine){const M=a%st===0,y=ty(a);s+=`<path d="M${x0-(M?0:-1)} ${y}h${M?-6:-4}" stroke="${M?C.ink:'#8d7d7a'}" stroke-width="${M?2:1}"/>`;if(M)s+=`<text x="${x0-9}" y="${y+6}" font-size="18" text-anchor="end">${a/1000}</text>`}
+  s+=`<path d="M${x0+2} ${ty(ex)}V${ty(op)}" stroke="${C.ink}" stroke-width="3" stroke-dasharray="2 4"/><path d="M${x0+2} ${ty(op)}V${ty(0)}" stroke="${C.sand}" stroke-width="4"/><path d="M${x0-7} ${ty(op)}l9-6v12z" fill="${C.sand}"/>`;
+  const ey=ty(L.find(r=>r.i===WE.i)?.a??1e6);let ly=-99;for(const r of L){const y=ty(r.a);if(WE.i!==r.i&&(y-ly<21||Math.abs(y-ey)<22))continue;ly=y;const on=WE.i===r.i;if(on)s+=`<path d="M${x0+6} ${y-13}h${w-x0-9}v26h-${w-x0-9}z" fill="${C.ink}"/>`;s+=`<path transform="translate(${xa} ${y}) rotate(${r.d+180})" d="M0-10L5.500-1H${1+r.v/40}V10H-${1+r.v/40}V-1H-5.500Z" fill="${on?'#2f6288':C.sky}"/><text x="${w-7}" y="${y+6}" font-size="19" text-anchor="end" ${on?'style="fill:#171011"':''}>${r.v}</text>`}
+  $('tsv').innerHTML=s}
+ bug();
+}
+function bug(){
+ if(!Q)return;const a=scr??T.ex,j=spot();$('bug').style.transform=`translateY(${ty(a)}px)`;const el=$('tape');el.setAttribute('aria-valuemin',0);el.setAttribute('aria-valuemax',Math.round(T.ex));el.setAttribute('aria-valuenow',Math.round(a));el.setAttribute('aria-valuetext',`${nf(a)} feet, ${j.say}, wind ${j.w.v} knots from ${dg(j.w.d)}`);
+ const f=$('flag');if(!wide.matches&&(scr!==null||$('fig').classList.contains('way')))figs(1);f.hidden=scr===null||WE.i>=0;if(f.hidden)return;
+ f.innerHTML=!wide.matches?`<b>${nf(Math.round(a/50)*50)} <small>ft</small></b>`:`<b>${nf(Math.round(a/50)*50)} <small>ft</small></b><span>${j.say}</span><span>${mmss(j.t)} after exit</span><span>${j.far<5?'At the DZ':km1(j.far)+' from the DZ'}</span><span class="air">Wind ${j.w.v} kt from ${dg(j.w.d)}</span><span class="note">First jumper, estimate</span>`;
+ const st=$('col').offsetTop,y=Math.max(st,Math.min(st+$('col').offsetHeight-f.offsetHeight,st+ty(a)-26));f.style.transform=`translateY(${y}px)`;
+}
+function setScr(a,quiet){
+ if(!Q)return;const ex=Q.o.exit/FT,op=Q.o.open/FT,was=scr??ex;a=Math.max(0,Math.min(ex,a));scr=a>ex-ex*.004?null:a;const now=scr??ex;
+ if(!quiet){if((was>op)!==(now>op)&&op<ex)UI.sfx('latch');else if(Math.floor(was/500)!==Math.floor(now/500))UI.sfx('detent')}rePlan()}
+{const el=$('tape');let g=null;
+ el.addEventListener('pointerdown',e=>{if(e.button)return;stopPlay();el.setPointerCapture(e.pointerId);const b=el.getBoundingClientRect();g={x:e.clientX-b.x,y:e.clientY-b.y,t:b.y,o:e.clientY-b.y-ty(scr??T.ex),on:0};if(Math.abs(g.o)>22)g.o=0});
+ el.addEventListener('pointermove',e=>{if(!g)return;const y=e.clientY-g.t;if(!g.on&&Math.abs(y-g.y)<5)return;if(!g.on){g.on=1;closeWE()}setScr(ta(y-g.o))});
+ el.addEventListener('pointerup',()=>{if(!g)return;const q=g;g=null;if(q.on)return;const n=T.L.map(r=>[Math.abs(ty(r.a)-q.y),r]).sort((a,b)=>a[0]-b[0])[0];if(q.x>36&&n&&n[0]<20){UI.sfx('tick');openWE(n[1].i)}else{closeWE();setScr(ta(q.y))}});
+ el.addEventListener('pointercancel',()=>{g=null});
+ el.addEventListener('keydown',e=>{const ex=T.ex,a=scr??ex,k={ArrowUp:a+200,ArrowRight:a+200,ArrowDown:a-200,ArrowLeft:a-200,PageUp:a+2000,PageDown:a-2000,Home:ex,End:0}[e.key];if(k!==undefined){e.preventDefault();stopPlay();setScr(k)}else if(e.key==='Enter'){const n=T.L.slice().sort((x,y)=>Math.abs(x.a-a)-Math.abs(y.a-a))[0];if(n){e.preventDefault();openWE(n.i,1)}}});
+}
+// play the whole way down
+let PY=0;
+function stopPlay(){if(!PY)return;cancelAnimationFrame(PY);PY=0;UI.wind(0);$('play').lastElementChild.textContent='Play'}
+$('play').onclick=()=>{
+ if(PY)return stopPlay();if(!Q)return UI.sfx('deny');closeWE();setScr(Q.o.exit/FT,1);
+ if(UI.still){UI.sfx('tick');return setScr(Q.o.open/FT)}
+ $('play').lastElementChild.textContent='Stop';UI.sfx('drop');const ms=9000,t0=performance.now();let ph=0;
+ const go=t=>{if(!Q||view!=='map')return stopPlay();const k=Math.max(0,Math.min(1,(t-t0)/ms)),ex=Q.o.exit/FT,op=Q.o.open/FT;setScr(Math.min(ex*.995,ex*(1-k)),1);if(!ph&&scr!==null&&scr<=op){ph=1;UI.sfx('open')}UI.wind(ph?.14:Math.min(.8,.25+k*3));if(k<1)PY=requestAnimationFrame(go);else{stopPlay();UI.sfx('latch')}};
+ PY=requestAnimationFrame(go)};
+
+// ---- the wind at one level, over the map
+const WE={i:-1};
+function closeWE(){if(WE.i<0)return;const f=$('we').contains(document.activeElement);WE.i=-1;$('we').hidden=true;frame.classList.remove('wind');refit();if(f)$('tape').focus({preventScroll:true});rePlan()}
+function openWE(i,key){
+ stopPlay();if(!S.winds[i])return;WE.i=i;const r=S.winds[i],k=T.L.findIndex(x=>x.i===i),up=T.L[k-1],dn=T.L[k+1],b=$('we');setScr(+r.a,1);
+ b.innerHTML=`<header><button class="icon" data-lv="${up?up.i:''}" ${up?'':'disabled'} aria-label="Next level up">▲</button><h2>${nf(+r.a)} ft</h2><button class="icon" data-lv="${dn?dn.i:''}" ${dn?'':'disabled'} aria-label="Next level down">▼</button><button class="icon bare" data-lv="x" data-sfx="back" aria-label="Close">✕</button></header>${vane(i,1)}<div><div class="g2" style="margin-top:0"><label for="we-v">Knots<input id="we-v" type="number" step="any" inputmode="decimal" value="${esc(r.v)}"></label><label for="we-d">From, °<input id="we-d" type="number" step="any" inputmode="decimal" value="${esc(r.d)}"></label></div><input type="range" id="we-r" min="0" max="100" step="1" data-for="we-v" value="${esc(r.v)}" aria-label="Wind speed, knots" style="margin-top:4px"></div>`;
+ frame.classList.add('wind');refit();b.setAttribute('aria-label',`Wind at ${nf(+r.a)} ft`);b.hidden=false;windLook(i);if(key)b.querySelector('.vn').focus();rePlan()}
+$('we').addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b)return;b.dataset.lv==='x'?closeWE():openWE(+b.dataset.lv,e.detail===0)});
+
+// ---- wind on the map: thin lines that move the way the air moves at the height on the tape. Speed on screen follows the knots
+const FX={id:0,last:0,p:[],seen:1,v:null};
+const fxOn=()=>view==='map'&&!cal&&!document.hidden&&!UI.still&&FX.seen&&Q&&V&&Q.W.n&&$('mfx').clientWidth>0;
+function fxGo(){if(!FX.id&&fxOn()){FX.last=0;FX.id=requestAnimationFrame(fx)}else if(!FX.id&&FX.v){FX.v=null;const s=sheetOf($('mfx'),1.500);if(s)s[0].clearRect(0,0,s[1],s[2])}}
+function fx(t){
+ FX.id=0;if(!fxOn())return fxGo();FX.id=requestAnimationFrame(fx);if(t-FX.last<30)return;const dt=FX.last?Math.min(.08,(t-FX.last)/1000):.03;FX.last=t;
+ const s=sheetOf($('mfx'),1.500);if(!s)return;const[g,w,h]=s,a=Q.W((scr??Q.o.exit/FT)*FT),sp=Plan.len(a)/KT,n=Math.round(Math.min(64,w*h/9000));g.clearRect(0,0,w,h);
+ const ox=FX.v?(FX.v.x-V.x)*V.k:0,oy=FX.v?(V.y-FX.v.y)*V.k:0;FX.v={x:V.x,y:V.y};if(sp<.5)return;
+ const u=[a[0]/KT/sp,-a[1]/KT/sp],v=sp*2.400,L=8+sp*.55,B=[[],[],[]];
+ while(FX.p.length<n)FX.p.push({x:Math.random()*w,y:Math.random()*h,t:Math.random()*3});FX.p.length=n;
+ for(const p of FX.p){p.t+=dt;p.x+=u[0]*v*dt+ox;p.y+=u[1]*v*dt+oy;if(p.t>3||p.x<-40||p.y<-40||p.x>w+40||p.y>h+40){p.x=Math.random()*w;p.y=Math.random()*h;p.t=0}B[Math.min(2,Math.floor(Math.sin(p.t/3*Math.PI)*3))].push(p)}
+ g.lineWidth=1.400;g.strokeStyle=C.sky;B.forEach((b,i)=>{g.globalAlpha=[.16,.34,.52][i];g.beginPath();for(const p of b){g.moveTo(p.x-u[0]*L,p.y-u[1]*L);g.lineTo(p.x,p.y)}g.stroke()});g.globalAlpha=1;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPlay();else if(M)reDraw()});
+
+// ---- change something: work it out again and show it. live: in the middle of a drag, so nothing is saved yet
+function up(f,live){if(!live)finish('rel');if(FC?.j)M.el=FC.j.elevation;Q=solve();if(f)fit(f===2?0:380);verdict(live);if(!live)aw();if(f)reDraw();else rePlan();if(!live){S.m=M;save()}}
+// the exit slides from a to where it now belongs. The result was already worked out and saved
+function glideFrom(a){const to=M.rel;if(!to||!a||Plan.len(Plan.add(to,a,-1))<5)return;tween('rel',420,e=>{M.rel=e>=1?to:mix2(a,to,e);Q=solve();verdict(e<1);rePlan()})}
+function lays(){const n={sat:'Satellite, clear sky',day:'Satellite, yesterday',street:'Street',terrain:'Terrain',relief:'Terrain',world:'World map',pic:'My map picture',grid:'Plain grid'};const L=[...(LIVE?['sat','day']:[]),...(P?['street','terrain']:LIVE?['relief']:[]),...(P||!LIVE?['world']:[]),'pic','grid'];$('ml').setAttribute('aria-label','Map type: '+n[M.lay]);return L.map(k=>[k,n[k]])}
+function tool(){document.querySelectorAll('[data-tl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tl===M.tool))}
+let mtT=0;
+function mt(t){const e=$('mt');e.textContent=t;e.classList.remove('off');clearTimeout(mtT);mtT=setTimeout(()=>e.classList.add('off'),Math.max(5000,t.length*95))}
+function put(p,live){if(M.tool==='dz'){M.dz=p;if(M.o&&!live){const a=ll(p);$('la').value=a[0].toFixed(4);$('lo').value=a[1].toFixed(4);mt('DZ moved. Get the winds again if it moved far.')}}else M.rel=p;up(0,live)}
+// a new place becomes the middle of the map
+function here(a,o){const q=[+a,+o];if(!q.every(Number.isFinite))return;if(M.o&&Plan.len(Plan.add(xy(...q),M.dz,-1))<30)return;finish('rel');const rel=Plan.add(M.rel||[0,0],M.dz,-1);M.o=q;M.el=null;M.dz=[0,0];M.rel=M.rel?rel:null;if(M.pic&&!M.pic.o)M.pic.o=1;TL.clear();up(2)}
+
+// ---- find a place
+let PL=null,autoW=0;const CN=c=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch{return c}},fold=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+$('pn').textContent=LIVE?'Choosing a place or using your location sends it to Open-Meteo, a public weather service abroad, to get the winds. Do not use a real operational location.':'The list of towns is built in. Searching sends nothing.';
+function closeFind(){$('pf').classList.remove('on');$('sk').setAttribute('aria-expanded',false)}
+function openFind(){closeWE();$('pf').classList.add('on');$('sk').setAttribute('aria-expanded',true)}
+$('sk').onclick=()=>{if($('pf').classList.contains('on'))closeFind();else{openFind();$('pq').focus()}};
+$('pq').addEventListener('focus',openFind);
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#pf,#sk'))closeFind()});
+document.addEventListener('focusin',e=>{if(!e.target.closest('#pf,#sk'))closeFind()});
+function goPlace(a,o,n){$('pl').innerHTML='';$('pq').value='';closeFind();$('pq').blur();$('la').value=(+a).toFixed(4);$('lo').value=(+o).toFixed(4);$('el').value='';here(a,o);UI.sfx('latch');try{localStorage.setItem('harp-place',JSON.stringify([$('la').value,$('lo').value,'']))}catch{}if(LIVE){autoW=1;$('get').click();mt(`${n}. Getting the winds for this place...`)}else mt(`${n}. The winds are still the old ones. Tap Get or change winds.`)}
+async function find(go){const t=$('pq').value.trim(),m=Maps.parse(t),link=/https?:|geo:/i.test(t);if(Array.isArray(m)){if(go||link)goPlace(m[0],m[1],link?'Place taken from the link':'Place set');return}if(link){$('pl').innerHTML=`<li><p>${m==='short'?'This short link hides the coordinates. Open it, then copy the long link or the numbers.':'No coordinates in this link.'}</p></li>`;return}if(t.length<2)return $('pl').innerHTML='';let q=[];try{if(P||!LIVE){if(!PL){$('pl').innerHTML='<li><p>Loading the list of towns...</p></li>';PL=(await rd('places')).map(x=>[x[0],x[1],x[2],x[3],fold(x[0])])}const f=fold($('pq').value.trim());q=PL.filter(x=>x[4]===f).slice(0,4);for(const x of PL){if(q.length>7)break;if(x[4].startsWith(f)&&!q.includes(x))q.push(x)}}else if(go){const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&name='+encodeURIComponent(t))).json();q=(j.results||[]).map(x=>[x.name+(x.admin1?', '+x.admin1:''),x.country_code,x.latitude,x.longitude])}else return}catch{$('pl').innerHTML='<li><p>The list of towns did not load. Type latitude, longitude instead.</p></li>';return}
+ $('pl').innerHTML=q.map(x=>`<li><button type="button" data-ll="${x[2]},${x[3]}" data-n="${esc(x[0])}">${esc(x[0])} <span>${esc(CN(x[1]))}, ${(+x[2]).toFixed(2)}, ${(+x[3]).toFixed(2)}</span></button></li>`).join('')||(go?'<li><p>No town by that name. Try the nearest bigger town, or latitude, longitude.</p></li>':'')}
+let ft_;$('pq').oninput=()=>{clearTimeout(ft_);ft_=setTimeout(()=>find(0),160)};
+$('pf').onsubmit=e=>{e.preventDefault();find(1)};$('pl').onclick=e=>{const b=e.target.closest('[data-ll]');if(b)goPlace(...b.dataset.ll.split(','),b.dataset.n)};
+$('mgps').onclick=()=>{closeFind();whereAmI()};
+
+// ---- the phone's own position, and the way out to other map apps
+let ME=null;
+async function whereAmI(){
+ if(!Maps.can())return UI.sheet('My location',`<p>${UI.hosted?'Location does not work while Scrop Drop runs inside Claude. Open the app at its own web address or in the Android app, then this button asks for permission.':'This browser gives no location here. It needs a secure (https) address.'}</p><p class="note" style="margin-top:12px">You can still find a town, or paste coordinates or a link from Google Maps.</p>`);
+ const b=$('loc');b.disabled=true;mt('Finding your location. Allow it if the phone asks.');
+ try{ME=await Maps.locate()}catch(e){b.disabled=false;mt(e.message);UI.sfx('deny');return}
+ b.disabled=false;$('mt').classList.add('off');UI.sfx('done');const n=document.createElement('div');n.className='mapsheet';
+ n.innerHTML=`<p class="co">${ME.map(x=>x.toFixed(4)).join(', ')}</p><button class="wide go" data-m="dz">Put the DZ here</button><button class="wide" data-m="see">Only show me on the map</button><button class="wide" data-m="map">Open it in a map app</button><p class="warnline">${LIVE?'Putting the DZ here also sends this place to Open-Meteo, a public weather service abroad, to get the winds. ':''}Do not use a real operational location.</p>`;
+ const D=UI.sheet('You are here',n);n.onclick=e=>{const k=e.target.closest('[data-m]')?.dataset.m;if(!k)return;D.close();if(k==='dz')goPlace(ME[0],ME[1],'DZ set to your location');else if(k==='see'){const p=xy(...ME),I=insets();cam({k:V.k,x:p[0]-(I.l-I.r)/2/V.k,y:p[1]+(I.t-I.b)/2/V.k,auto:0},600)}else Maps.open([{n:'Me',la:ME[0],lo:ME[1]}]);rePlan()};
+}
+$('loc').onclick=whereAmI;
+// ---- a map grid reference
+const mid=()=>{const I=insets();return ll(un((I.l+I.w-I.r)/2,(I.t+I.h-I.b)/2))};
+function gridRef(){closeFind();if(!M.o||!V)return;Grid.open({at:mid(),use:[['Put the DZ here',(p,n)=>goPlace(p[0],p[1],'DZ set to '+n)],['Put the exit here',(p,n)=>{const a=xy(...p);if(Plan.len(Plan.add(a,M.dz,-1))>40000){UI.toast('That point is more than 40 km from the DZ. Set the DZ first.',{bad:1,ms:6000});return}finish('rel');const was=M.rel;M.rel=a;up(1);glideFrom(was);mt('Exit set to '+n+'.')}],['Save it as a drop zone',(p,n)=>zoneForm(p,n)]]})}
+$('mgrid').onclick=gridRef;
+// ---- drop zones: the user marks them on the map, by corners or by size
+let mk=null;const node=h=>{const e=document.createElement('div');e.innerHTML=h;return e},sizeOf=z=>Zones.words(z.p),gridOf=p=>Grid.label(p[0],p[1]);
+function zoneDraw(g){
+ if(!M.o)return;const one=(P,s,f,d)=>{g.beginPath();P.forEach((p,i)=>{const q=px(xy(...p));i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.closePath();g.fillStyle=f;g.fill();g.setLineDash([]);g.lineWidth=5.500;g.strokeStyle='#0e0b0cb0';g.lineJoin='round';g.stroke();g.setLineDash(d||[]);g.lineWidth=2.800;g.strokeStyle=s;g.stroke();g.setLineDash([])};
+ for(const z of ZL){if(mk&&mk.id===z.id)continue;one(z.p,'#ffd479','#ffd4791f');const q=z.p.map(p=>px(xy(...p))),top=Math.min(...q.map(a=>a[1])),x=(Math.min(...q.map(a=>a[0]))+Math.max(...q.map(a=>a[0])))/2,w=Math.max(...q.map(a=>a[0]))-Math.min(...q.map(a=>a[0]));if(w>14||z.p.length)txt(g,z.n||'Drop zone',x,top-9,17,'center','#ffd479',1)}
+ if(mk&&mk.p.length){if(mk.p.length>1)one(mk.p,'#ffffff','#ffffff24',mk.p.length>2?0:[6,6]);mk.p.forEach((p,i)=>{const q=px(xy(...p));g.beginPath();g.arc(q[0],q[1],11,0,7);g.fillStyle='#8c1d3a';g.fill();g.lineWidth=3;g.strokeStyle='#fff';g.stroke();txt(g,''+(i+1),q[0],q[1]-17,18,'center','#fff',1)})}
+}
+let ZL=Zones.list();const zoneLoad=()=>{ZL=Zones.list();rePlan()};
+function mkUI(){const b=$('cb');frame.classList.toggle('cal',!!mk);b.hidden=!mk;if(!mk)return;const n=mk.p.length;if(!b.querySelector('.n')){b.innerHTML='<p class="n"></p><p class="h"></p><div class="row" style="flex-wrap:nowrap"><button data-k="u" style="flex:1">Undo</button><button data-k="x" style="flex:1">Cancel</button><button data-k="d" class="go" style="flex:1.4">Done</button></div>';b.onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(k==='u'){mk.p.pop();mkUI();rePlan()}else if(k==='x')mkEnd();else if(k==='d'){const m=mk;mkEnd();const z={...(ZL.find(z=>z.id===m.id)||{id:'z'+Date.now().toString(36),n:''}),p:m.p,c:Zones.center(m.p),t:Date.now()};zoneCard(z,1)}}}
+ b.querySelector('.n').textContent=n<1?'Tap the first corner':n<3?'Tap the next corner':'Tap more corners, or Done';b.querySelector('.h').textContent=n<3?'Go round the edge of the drop zone. Drag to move the map, pinch to zoom.':Zones.words(mk.p)+'. Drag a corner to correct it.';b.querySelector('[data-k=u]').disabled=!n;b.querySelector('[data-k=d]').disabled=n<3}
+function mkEnd(){mk=null;$('cb').innerHTML='';$('cb').onclick=null;mkUI();reDraw()}
+function mkStart(z){stopPlay();closeWE();closeFind();setD('peek',1);mk={p:z?z.p.map(p=>[...p]):[],id:z?.id};mkUI();if(z)zoneGo(z);reDraw()}
+function zoneGo(z){const q=z.p.map(p=>xy(...p)),X=q.map(a=>a[0]),Y=q.map(a=>a[1]),I=insets(),w=Math.max(...X)-Math.min(...X),h=Math.max(...Y)-Math.min(...Y),k=Math.min(1.500,(I.w-I.l-I.r)/w*.6,(I.h-I.t-I.b)/h*.6);cam({x:(Math.max(...X)+Math.min(...X))/2-(I.l-I.r)/2/k,y:(Math.max(...Y)+Math.min(...Y))/2+(I.t-I.b)/2/k,k:Math.max(3e-5,k),auto:0},500)}
+function zones(){
+ const n=node('<div class="zl"></div>').firstChild;closeFind();
+ for(const z of ZL){const b=document.createElement('button');b.className='z';b.innerHTML='<b></b><span></span>';b.firstChild.textContent=z.n||'Drop zone';b.lastChild.textContent=sizeOf(z);b.onclick=()=>{D.close();zoneCard(z)};n.append(b)}
+ n.insertAdjacentHTML('beforeend',`<button data-k="m" class="go">Mark a new one on the map</button><button data-k="g">Add one by grid reference or size</button><p class="note" style="font-size:16px">${LIVE?(M.lay==='sat'||M.lay==='day'?'You mark it on the satellite picture.':'Tip: choose Satellite under Map type first.'):'Satellite pictures cannot load inside Claude. They work when Scrop Drop runs at its own web address or in the Android app. Here you can mark on the built-in map, or on your own picture (Map type, My map picture).'} Drop zones stay on this device. Do not mark a real operational DZ.</p>`);
+ const D=UI.sheet(ZL.length?'Drop zones':'Mark a drop zone',n);n.addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;D.close();k==='m'?mkStart():zoneForm()})}
+function zoneCard(z,fresh){
+ const n=node(`<div class="zf"><label>Name<input id="zn" maxlength="40" autocomplete="off" placeholder="Training DZ 1"></label><p>${sizeOf(z)}</p><div><p class="co">${z.c.map(v=>v.toFixed(5)).join(', ')}</p><p>${gridOf(z.c)||'Set up your DSM sheet to see its grid reference.'} <span style="color:var(--soft)">Middle of the drop zone</span></p></div><button class="wide go" data-k="u">${fresh?'Save and use as my DZ':'Use as my DZ'}</button>${fresh?'<button class="wide" data-k="s">Only save it</button>':'<button class="wide" data-k="v">Show it on the map</button><button class="wide" data-k="e">Move the corners</button><button class="wide" data-k="o">Open it in a map app</button><button class="wide" data-k="x">Delete</button>'}<p class="w">${LIVE?'Using it as your DZ also sends this place to Open-Meteo, a public weather service abroad, to get the winds. ':''}Do not mark a real operational DZ.</p></div>`).firstChild,i=n.querySelector('#zn');i.value=z.n||'';
+ const keep=()=>{z.n=i.value.trim()||z.n||'Drop zone '+(ZL.length+(ZL.some(a=>a.id===z.id)?0:1));if(!Zones.put(z))UI.toast('This device is not keeping it. It is gone when you close the page.',{bad:1,ms:6000});zoneLoad()};
+ const D=UI.sheet(fresh?'New drop zone':z.n||'Drop zone',n,()=>{if(!fresh&&i.value.trim()&&i.value.trim()!==z.n&&ZL.some(a=>a.id===z.id))keep()});
+ n.onclick=e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;if(fresh)keep();if(k==='x'){Zones.remove(z.id);zoneLoad();D.close();return UI.toast('Drop zone deleted.',{act:'Undo',fn(){Zones.put(z);zoneLoad()}})}D.close();if(k==='u'){goPlace(z.c[0],z.c[1],(z.n||'Drop zone')+' is now your DZ')}else if(k==='s'){UI.sfx('done');UI.toast('Drop zone saved.')}else if(k==='v')zoneGo(z);else if(k==='e')mkStart(z);else if(k==='o')Maps.open([{n:z.n||'Drop zone',la:z.c[0],lo:z.c[1]}])}}
+function zoneForm(p,name){
+ let c=p||mid();const n=node(`<form class="zf"><p>Middle of the drop zone</p><div><p class="co"></p><p class="gg"></p></div><button type="button" class="wide" data-k="g">Type a grid reference (ESM or DSM)</button><label>Or latitude, longitude, or a map link<input id="zc" autocomplete="off" placeholder="27.1767, 78.0081"></label><div class="three"><label>Length, m<input id="zl" inputmode="numeric" value="800"></label><label>Width, m<input id="zw" inputmode="numeric" value="400"></label><label>Direction<input id="zb" inputmode="numeric" value="0"></label></div><p style="font-size:16px;color:var(--soft)">Direction of the long side, in degrees from true north.</p><p class="stop-t" role="alert"></p><button class="wide go">Draw it on the map</button></form>`).firstChild,show=()=>{n.querySelector('.co').textContent=c.map(v=>v.toFixed(5)).join(', ');n.querySelector('.gg').textContent=gridOf(c)};show();
+ const D=UI.sheet('Add a drop zone',n),er=n.querySelector('.stop-t');n.querySelector('[data-k=g]').onclick=()=>{D.close();Grid.open({at:c,use:[['Use this point',(q,t)=>zoneForm(q,t)]]})};
+ n.querySelector('#zc').onchange=e=>{const q=Maps.parse(e.target.value);if(Array.isArray(q)){c=q;show();er.textContent=''}else if(e.target.value.trim())er.textContent=q==='short'?'This short link hides the coordinates. Open it, then copy the numbers.':'Type latitude, longitude such as 27.1767, 78.0081.'};
+ n.onsubmit=e=>{e.preventDefault();const [l,w,b]=['zl','zw','zb'].map(i=>+n.querySelector('#'+i).value);if(!(l>=20&&w>=20&&l<=20000&&w<=20000&&Number.isFinite(b))){er.textContent='Length and width must be between 20 and 20,000 m.';return UI.sfx('deny')}const z={id:'z'+Date.now().toString(36),n:'',p:Zones.rect(c,l,w,b),c,t:Date.now()};D.close();if(Plan.len(Plan.add(xy(...c),M.dz,-1))<60000)zoneGo(z);zoneCard(z,1)}}
+$('dzk').onclick=()=>{if(M.o&&V)zones()};
+addEventListener('storage',e=>{if(e.key==='scrop-dz')zoneLoad()});
+// the plan as a Google Earth file: what is on the map, with heights
+function kmlOf(){
+ const o=Q.o,el=o.elev>0?o.elev:0,mode=el?'absolute':'relativeToGround',at=(p,h)=>[...ll(p),h+el],ring=(c,r)=>Array.from({length:73},(_,i)=>{const u=Plan.dir(i*5);return ll([c[0]+u[0]*r,c[1]+u[1]*r])}),K=Maps.kml,a=Q.a,P1=[];
+ P1.push(K.pin('DZ',ll(M.dz)),K.pin('Exit, ground point',ll(M.rel)),K.line('Free fall, estimate',[at(a.ex,o.exit),at(a.op,Q.F.h)],'ff8fc4e6',4,mode,1));
+ if(a.path)P1.push(K.line('Canopy, estimate',a.path.map(p=>at(p,p[2])),'ffdcb986',5,mode,1));else P1.push(K.line('Canopy, estimate, lands short',short(a).map(p=>ll(p)),'ff5762ff',4));
+ if(o.n>1)P1.push(K.line('Stick',[at(a.ex,o.exit),at(Q.b.ex,o.exit)],'ffe3edf4',5,mode));
+ P1.push(K.line('Exit anywhere here to reach the DZ',ring(Q.lar,Q.rad),'ff88cb5b',3),K.line('Where you can reach from this exit',ring(a.c,Q.rad),'ffdcb986',2));
+ return K.file('Scrop Drop plan','Training and planning aid. Estimates only. A qualified jumpmaster must work the release point independently and approve it.',P1)}
+$('gm').onclick=()=>{if(!M.o||!Q)return UI.sfx('deny');const z=ll(M.dz),e=ll(M.rel);closeWE();Maps.open([{n:'DZ',la:z[0],lo:z[1]},{n:'Exit',la:e[0],lo:e[1]}],{kml:kmlOf,file:'scrop-drop-plan.kml',what:'The exit, the DZ, the way down with heights and both circles. All of it is an estimate.'})};
+
+function getPic(u,then){const i=new Image;i.onload=()=>{pic=i;then?.()};i.src=u}
+function startMap(){
+ M={...M0(),...(S.m||{})};const L0=LIVE?'sat':'world',ok=M.lay==='grid'||M.lay==='pic'||M.lay==='world'&&(P||!LIVE)||URLS[M.lay];if(!ok||!M.v2&&M.lay!=='pic')M.lay=L0;M.v2=1;let eg=0;
+ if(!M.o){const a=$('la').value,b=$('lo').value;if(a&&b)M.o=[+a,+b];else{M.o=[27.1767,78.0081];eg=1}}
+ tool();panel();try{const u=localStorage.getItem(LSP);if(u)getPic(u,reDraw);else if(M.lay==='pic')M.lay=L0}catch{}
+ lays();dock();up(2);mt(eg?'Showing Agra as an example. Find your place, then drag the exit or the DZ.':'Drag the Exit or DZ pin, or tap the map to place the one selected.');
+ const c=cv(),ps=new Map();let d0=0;const at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ // what is under the finger: a marker, the run-in arrow, or the ground
+ const grab=p=>{if(!Q)return'pan';if(mk){let i=-1,b=30;mk.p.forEach((c,k)=>{const q=px(xy(...c)),d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<b){b=d;i=k}});mk.i=i;return i<0?'pan':'mk'}const far=q=>Math.hypot(p[0]-q[0],p[1]-q[1]),u=Plan.dir(Q.o.run),R1=px(M.rel),Z=[['rel',far(R1)-(M.tool==='rel'?4:0),30],['dz',far(px(M.dz))-(M.tool==='dz'?4:0),30],['run',far([R1[0]+u[0]*RR,R1[1]-u[1]*RR]),27]].filter(z=>z[1]<z[2]).sort((a,b)=>a[1]-b[1]);return Z.length?Z[0][0]:'pan'};
+ c.onpointerdown=e=>{if(e.button)return;c.setPointerCapture(e.pointerId);const p=at(e);ps.set(e.pointerId,p);if(cal){drag={m:'cal',mv:0};return}finish('rel');stopT('cam');stopPlay();closeWE();
+  if(ps.size===2){if(drag&&drag.m!=='pan'&&drag.mv>4)up();const[a,b]=[...ps.values()];d0=Math.hypot(a[0]-b[0],a[1]-b[1]);drag={m:'zoom',mv:9};return}
+  const m=grab(p);drag={m,mv:0,vx:0,vy:0,t:e.timeStamp};if(m==='rel'||m==='dz'){const q=px(m==='rel'?M.rel:M.dz);drag.o=[q[0]-p[0],q[1]-p[1]];M.tool=m;tool();UI.sfx('tick')}else if(m==='run')UI.sfx('tick');c.classList.add('hold');rePlan()};
+ c.onpointermove=e=>{const p=at(e);if(!ps.has(e.pointerId)){if(e.pointerType==='mouse'&&!cal&&V){const m=grab(p);c.style.cursor=m==='pan'?'':'grab'}return}if(cal||!drag)return;const o=ps.get(e.pointerId);ps.set(e.pointerId,p);const dx=p[0]-o[0],dy=p[1]-o[1];drag.mv+=Math.hypot(dx,dy);
+  if(drag.m==='zoom'&&ps.size===2){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);V=zoomed(d/(d0||d),[(a[0]+b[0])/2,(a[1]+b[1])/2]);d0=d;reDraw()}
+  else if(drag.m==='pan'){const dt=Math.max(1,e.timeStamp-drag.t);drag.t=e.timeStamp;drag.vx=mix(drag.vx,dx/dt,.4);drag.vy=mix(drag.vy,dy/dt,.4);V={...V,x:V.x-dx/V.k,y:V.y+dy/V.k,auto:drag.mv>6?0:V.auto};reDraw()}
+  else if(drag.mv>5&&(drag.m==='rel'||drag.m==='dz')){drag.to=un(p[0]+drag.o[0],p[1]+drag.o[1]);if(!drag.q)drag.q=setTimeout(()=>{if(drag){drag.q=0;put(drag.to,1)}},14)}
+   else if(drag.m==='mk'){if(drag.mv>5){mk.p[mk.i]=ll(un(...p));mkUI();rePlan()}}
+   else if(drag.m==='run'){const q=px(M.rel),a=n360(Math.round(Plan.az([p[0]-q[0],q[1]-p[1]])/5)*5);if(a!==nn(S.run,-1)){setRun(a);UI.sfx('detent')}}};
+ c.onpointerup=c.onpointercancel=e=>{const p=ps.get(e.pointerId);ps.delete(e.pointerId);if(!p)return;const d=drag;if(!ps.size){drag=null;c.classList.remove('hold')}if(e.type==='pointercancel'||!d){if(d&&V)up();return}
+  if(cal){const[ox,oy,s]=cal.t;if(cal.p.length<2){cal.p.push([(p[0]-ox)/s,(p[1]-oy)/s]);UI.sfx('latch');calUI();reDraw()}return}
+   if(mk){if(d.m==='pan'&&d.mv<6){mk.p.push(ll(un(...p)));UI.sfx('latch');mkUI()}else if(d.m==='mk'&&d.mv>5)UI.sfx('ok');return rePlan()}
+   if(d.m==='pan'&&d.mv<6){const w=un(...p);UI.sfx('ok');const k=M.tool,a=M[k];put(w);if(k==='rel')glideFrom(a);UI.toast(k==='dz'?'DZ moved.':'Exit moved.',{act:'Undo',ms:4000,fn(){finish('rel');M[k]=a;up()}})}
+  else if(d.m==='pan'&&!UI.still&&e.timeStamp-d.t<60&&Math.hypot(d.vx,d.vy)>.25){const v=V;cam({...v,x:v.x-d.vx*140/v.k,y:v.y+d.vy*140/v.k},380)}
+  else if((d.m==='rel'||d.m==='dz')&&d.mv>5){clearTimeout(d.q);if(d.to)put(d.to);UI.sfx('ok')}
+  else if(d.m==='run'){run();up();UI.sfx('ok')}rePlan()};
+ c.addEventListener('wheel',e=>{e.preventDefault();if(cal||!V)return;stopT('cam');V=zoomed(Math.exp(-e.deltaY*.0015),at(e));reDraw()},{passive:false});
+ // keys: arrows move the selected marker, plus and minus zoom, comma and full stop turn the run-in
+ c.addEventListener('keydown',e=>{if(cal||!V)return;const n=(e.shiftKey?1:6)/V.k,k={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,n],ArrowDown:[0,-n]}[e.key];if(k){e.preventDefault();put(Plan.add(M.tool==='dz'?M.dz:M.rel,k));UI.sfx('detent')}else if(e.key==='+'||e.key==='=')zoom(1.5,null,200);else if(e.key==='-')zoom(1/1.5,null,200);else if(e.key===','||e.key==='.'){setRun(n360(nn(S.run,0)+(e.key==='.'?5:-5)));run();up();UI.sfx('detent')}});
+ new ResizeObserver(()=>{dock();if(V?.auto&&!cal)fit();reDraw()}).observe($('stage'));
+ new IntersectionObserver(x=>{FX.seen=x[0].isIntersecting;if(FX.seen)fxGo();else stopPlay()}).observe(c);
+}
+function setRun(a){S.run=a;S.ex=null;const e=$('s-run');if(e)e.value=a;R=H.calc(S);up(0,1)}
+
+// ---- your own map picture: the DZ, a second point, and the distance between them
+function calUI(){
+ const b=$('cb');frame.classList.toggle('cal',!!cal);if(!cal){b.hidden=true;return}b.hidden=false;
+ b.innerHTML=cal.p.length<1?'<p><b>1 of 3.</b> Tap the DZ on your picture. North must be at the top.</p><button id="cx">Cancel</button>':cal.p.length<2?'<p><b>2 of 3.</b> Tap a second point you know the distance to.</p><button id="cx">Cancel</button>':`<p><b>3 of 3.</b> Distance between the two points</p><div class="row" style="flex-wrap:nowrap"><input id="cd" type="number" step="any" inputmode="decimal" aria-label="Distance in km" placeholder="km" style="width:96px"><button id="cg" class="go" style="flex:1">Use this map</button><button id="cx">Cancel</button></div><p id="ce" class="stop-t" role="status"></p>`;
+ const x=$('cx');if(x)x.onclick=()=>{cal=null;try{const u=localStorage.getItem(LSP);if(u)getPic(u,reDraw)}catch{}calUI();lays();reDraw()};
+ const g=$('cg');if(g)g.onclick=()=>{const k=+$('cd').value;if(!(k>0)){UI.bump($('cd'),'nope');UI.sfx('deny');return $('ce').textContent='Type the distance in km.'}const[a,b2]=cal.p,m=k*1000/Math.hypot(a[0]-b2[0],a[1]-b2[1]);M.pic={m,x:M.dz[0]-a[0]*m,y:M.dz[1]+a[1]*m};M.lay='pic';let big=0;try{localStorage.setItem(LSP,cal.u)}catch{big=1}cal=null;calUI();lays();up(1);UI.sfx('done');mt(big?'The picture is too big to keep. It works until you close the page.':'Your picture is now the map.')}}
+$('mf0').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),i=new Image;i.onerror=()=>mt('That file is not a picture this page can open.');i.onload=()=>{const s=Math.min(1,1500/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.82);getPic(d,()=>{setD('peek',1);cal={p:[],u:d};calUI();reDraw()})};i.src=u};
+$('ml').onclick=()=>{
+ const say={sat:'Detail to about 10 m. Sends the area you look at to EOX in Austria.',day:'Cloud and haze as they were. Coarse picture. Sends the area you look at to NASA.',street:'Sends the area you look at to map servers.',terrain:'Sends the area you look at to map servers.',relief:'Sends the area you look at to map servers.',world:'Built in. Sends nothing.',pic:M.pic&&pic?'The picture you added. Stays on this device.':'Add a photo or screenshot of a map. Stays on this device.',grid:'No map, only distance lines.'};
+ const d=UI.sheet('Map type',`<div class="lay">${lays().map(([k,n])=>`<button data-lay="${k}" aria-pressed="${k===M.lay}">${n}<span>${say[k]}</span></button>`).join('')}</div><div class="row" style="margin-top:14px"><button data-z="1.500" style="flex:1">Zoom in</button><button data-z=".667" style="flex:1">Zoom out</button></div><p class="note" style="margin-top:14px;font-size:15px">Pinch the map to zoom. Do not use a real operational location.</p>`);
+ d.addEventListener('click',e=>{const z=e.target.closest('[data-z]');if(z)return zoom(+z.dataset.z,null,200);const b=e.target.closest('[data-lay]');if(!b)return;const v=b.dataset.lay;d.close();if(v==='pic'&&(!M.pic||!pic))return $('mf0').click();M.lay=v;lays();up();reDraw()})};
+
+// ---- the drawer's own fields and keys
+$('drawer').addEventListener('input',e=>{const t=e.target,i=t.id,d=t.dataset;if(d.for)return;
+ if(d.kt!==undefined&&d.kt!==''){M.kit[+d.kt][2]=t.checked?1:0}else if(d.kw){M.kit[+d.kw][1]=t.value}
+ else if(i.startsWith('m-')){M[i.slice(2)]=t.value;if(i==='m-tas'||i==='m-gap'){fromMap();S.ex=null;run()}}
+ else if(i.startsWith('s-')){S[i.slice(2)]=t.value;S.ex=null;if(i==='s-exit'){toMap();const e=$('m-tas');if(e)e.value=M.tas}if(i==='s-exit'||i==='s-open'){S.mode=nn(S.exit,0)-nn(S.open,0)<2000?'haho':'halo';scr=null}run()}
+ else return;up(V?.auto?1:0)});
+frame.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||view!=='map')return;const d=b.dataset;
+ if(d.sd){side=d.sd;panel();up();$('body').scrollTop=0;if(!wide.matches&&D.s==='peek')setD('half')}
+ else if(d.ac){M.ac=d.ac;[M.seats,S.ias]=AC[M.ac];S.ex=null;toMap();run();document.querySelectorAll('[data-ac]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('m-tas').value=M.tas;up()}
+ else if(d.tl){M.tool=d.tl;tool();rePlan();mt(d.tl==='dz'?'Tap the map to place the DZ.':'Tap the map to place the exit of the first jumper.')}
+ else if(b.id==='mb'){if(!Q)return;finish('rel');const a=M.rel;M.rel=Q.best;up(1);glideFrom(a);mt('Exit moved to the middle of the green area.')}
+ else if(b.id==='mfit')fit(320);else if(b.id==='mzi')zoom(1.5,null,200);else if(b.id==='mzo')zoom(1/1.5,null,200);
+ else if(b.id==='mpic')$('mf0').click();else if(b.id==='mw')show('win')});
+// Escape closes what is open here before it leaves the page
+addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+ if(mk)mkEnd();else if(cal){$('cx').click()}else if($('pf').classList.contains('on')){closeFind();$('pq').blur()}else if(WE.i>=0)closeWE();else if(PY)stopPlay();else if(view==='map'&&!wide.matches&&D.s!=='peek')setD('peek');else if(view!=='map')show('map');else return;e.preventDefault()},true);
+wide.addEventListener('change',()=>{D.s='peek';panel();dock()});
+
+const start=d=>{let L=null;try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=d?.winds?newer(d):L?.winds?newer(L):fresh('c1');all();startMap();toMap();run();window.claude?.hot?.snapshot?.(()=>S);const ro=new ResizeObserver(draw);ro.observe($('plot'));new ResizeObserver(dock).observe($('top'));show(location.hash==='#winds'?'win':'map');document.fonts?.ready.then(()=>{dock();reDraw()})};
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script></body></html>
