@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Canopy piloting class</title>
+<meta name="claude:search" content="A 3D canopy piloting class for free-fall parachutists. Eight animated lessons on a realistic RA-1 style canopy cover brakes, turns, wind, the landing pattern, the flare, flying in a stack, avoiding other canopies and low emergencies. In the ninth you steer the canopy yourself with two toggles and land on a target for a score. Ends with a ten-question quiz. Dark full-screen view at evening light with an altimeter dial, speed tapes, a wind map and two brake toggles; lessons are picked from a list of flights. Also known as a parachute flight simulator or canopy control trainer.">
+<link rel="stylesheet" href="../ui.css"><script src="../ui.js"></script>
+<style>
+html,body{height:100%}
+body{position:relative;height:100dvh;overflow:hidden;--bar:64px;--dr:0px;--db:0px;--lip:0px;--cap:0px;--face:#0b0809;--rim:#574a4a;overscroll-behavior:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* the world fills the frame */
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+#bx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lb{position:absolute;left:0;top:0;padding:2px 9px;border-radius:3px;background:var(--face);color:var(--ink);font:600 15px/1.45 var(--text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.lb.o{background:var(--sand);color:var(--dark)}
+.lb.r{background:#8f1d15;color:#fff}
+.lb.g{background:#135c33;color:#fff}
+.lb.b{background:var(--sky);color:#0a1a26}
+.lb.w{background:var(--ink);color:var(--dark)}
+.lb.t{background:var(--act);color:#fff}
+
+/* top keys */
+#bar{position:absolute;z-index:8;left:0;right:var(--dr);top:0;transition:right .34s var(--out);display:flex;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px));pointer-events:none}
+#bar>*{pointer-events:auto}
+#bar .gap{flex:1;pointer-events:none}
+#bar button{padding-inline:12px}
+#bar button.icon{width:46px;padding:0}
+#ms{padding:4px 14px!important;gap:12px;min-width:0;flex:0 1 auto}
+#ms .num{font-size:32px;color:var(--sand)}
+#ms .nm{font:800 25px/1 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ms small{font:500 15px/1.2 var(--text);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:940px){#ms small{display:none}}
+#bar .lab{font-size:16px}
+
+/* instruments */
+#hud{position:absolute;z-index:2;inset:0 var(--dr) max(var(--db),var(--lip)) 0;pointer-events:none;transition:right .34s var(--out),bottom .34s var(--out)}
+#hud>*{position:absolute}
+#inst{left:12px;top:calc(var(--bar) + env(safe-area-inset-top,0px));display:flex;gap:10px;align-items:flex-start}
+#alt{width:172px;display:grid;justify-items:center}
+#alt .read{margin-top:-13px;position:relative;background:var(--face);border-radius:3px;padding:3px 12px 4px;font-size:30px;box-shadow:0 0 0 2px var(--rim)}
+#alt .read small{font:600 15px/1 var(--text);color:var(--soft);margin-left:4px}
+#alt .dial text.v,#alt .dial text.v~text{display:none}   /* the reading sits below the face, large enough to read */
+#alt .dial text{font-size:25px}
+#tapes{display:flex;flex-direction:column;gap:8px}
+.tape{width:176px;background:var(--face);border-radius:3px;box-shadow:0 0 0 2px var(--rim);padding:5px 9px 6px;display:grid;grid-template-columns:1fr auto;align-items:baseline;row-gap:3px}
+.tape>span{font:600 15px/1.2 var(--text);color:var(--soft)}
+.tape>b{font-size:27px}
+.tape>b small{font:600 14px/1 var(--text);color:var(--soft);margin-left:3px}
+.tape .win{grid-column:1/-1;position:relative;height:28px;overflow:hidden;background:#000;border-radius:2px}
+.tape svg{position:absolute;left:50%;top:0;height:28px;will-change:transform;overflow:visible}
+.tape svg text{font:800 15px var(--disp);fill:var(--soft);text-anchor:middle}
+.tape .win i{position:absolute;left:50%;top:0;width:3px;height:14px;margin-left:-1.5px;background:var(--sand)}
+.tape .win i::after{content:"";position:absolute;left:-4px;top:0;border:5.5px solid transparent;border-top:7px solid var(--sand);border-bottom:0}
+#mapw{right:12px;top:calc(var(--bar) + env(safe-area-inset-top,0px));width:196px;display:grid;justify-items:center}
+#mp{width:100%;aspect-ratio:1;display:block}
+#mapw p{margin-top:-11px;position:relative;background:var(--face);border-radius:3px;padding:3px 12px 4px;box-shadow:0 0 0 2px var(--rim);font:600 15px/1.2 var(--text);color:var(--sky);white-space:nowrap;display:flex;gap:4px;align-items:baseline}
+#mapw p b{font-size:28px;color:var(--ink)}
+#mapw small{margin-top:7px;font:600 14px/1.2 var(--text);color:var(--ink);background:var(--face);padding:2px 8px;border-radius:3px;white-space:nowrap}
+
+/* brake toggles: webbing, guide ring, steering line and a handle to pull */
+.tg{bottom:22px;width:96px;height:min(360px,calc(100% - 330px));min-height:176px;pointer-events:auto;touch-action:none;cursor:grab;z-index:3;border-radius:4px;user-select:none;-webkit-user-select:none}
+.tg:active{cursor:grabbing}
+.tg.l{left:18px}.tg.r{right:18px}
+.tg .web{position:absolute;left:50%;top:0;bottom:0;width:38px;margin-left:-19px;background:#25201d;border-radius:4px;box-shadow:0 0 0 2px #0b0809}
+.tg .web::before{content:"";position:absolute;inset:6px 5px;border-inline:2px dashed #7d6f60}
+.tg .q{position:absolute;top:62px;bottom:46px;width:12px;background:repeating-linear-gradient(var(--ink) 0 2px,transparent 2px 25%) 0 0/100% 100%;border-bottom:2px solid var(--ink);filter:drop-shadow(0 0 1px #000)}
+.tg.l .q{right:0}.tg.r .q{left:0}
+.tg .ring{position:absolute;left:50%;top:4px;width:26px;height:26px;margin-left:-13px;border-radius:50%;border:5px solid #b9aea2;box-shadow:0 0 0 1.5px #000,inset 0 0 0 1.5px #000}
+.tg .ln{position:absolute;left:50%;top:24px;width:4px;height:100px;margin-left:-2px;background:var(--ink);transform-origin:0 0;transform:scaleY(.1);box-shadow:0 0 0 1px #0008}
+.tg .hd{position:absolute;left:10px;right:10px;top:20px;height:86px;will-change:transform}
+.tg .hd svg{display:block;width:76px;height:86px;overflow:visible;transition:transform .1s}
+.tg .hd b{position:absolute;left:0;right:0;top:26px;text-align:center;font:800 32px/1 var(--disp);color:#fff;pointer-events:none}
+.tg .hd em{position:absolute;left:0;right:0;top:59px;text-align:center;font:600 15px/1 var(--text);color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
+.tg.on .hd svg{transform:scale(1.07)}
+.tg.pop .hd svg{animation:pop .34s var(--out)}
+@keyframes pop{0%{transform:translateY(0)}30%{transform:translateY(-9px)}65%{transform:translateY(4px)}100%{transform:none}}
+
+/* spoken line */
+#cap{left:50%;bottom:44px;transform:translateX(-50%);width:min(620px,calc(100% - 260px));text-align:center;font:600 20px/1.62 var(--text);text-wrap:balance}
+#cap span{background:#0b0809eb;color:#fff;padding:4px 11px;-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:2px}
+#cap.ok span{background:#124227}#cap.mid span{background:#5a400c}#cap.bad span{background:#6b1710}
+#cap.ok span::before,#cap.mid span::before,#cap.bad span::before{content:"✓";font-weight:700;margin-right:8px;color:var(--go)}
+#cap.mid span::before{content:"!";color:var(--wait)}#cap.bad span::before{content:"✕";color:var(--stop)}
+#cap:empty{display:none}
+#est{left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);font:500 14px/1.3 var(--text);color:var(--ink);background:#0b0809c4;padding:2px 8px;border-radius:2px;text-align:center}
+#slate{left:24px;bottom:150px;max-width:min(520px,80%);animation:slate 2.6s var(--out) forwards}
+#slate b{display:block;font:800 clamp(56px,8vw,104px)/.86 var(--disp);color:#fff;text-shadow:0 2px 0 #0008,0 0 24px #0009}
+#slate span{display:inline-block;margin-top:10px;font:600 20px/1.3 var(--text);background:var(--act);color:#fff;padding:4px 12px;border-radius:2px}
+body.hands #slate{left:140px}
+@keyframes slate{0%{opacity:0;transform:translateX(-26px)}14%{opacity:1;transform:none}78%{opacity:1;transform:none}100%{opacity:0;transform:translateX(12px);visibility:hidden}}
+
+/* lesson notes: a side panel on wide screens, a sheet to pull up on a phone */
+#dr{position:absolute;z-index:6;right:0;top:0;bottom:0;width:392px;background:var(--deck);box-shadow:-1px 0 0 #ffffff1f,-18px 0 50px #0009;display:flex;flex-direction:column;transition:transform .36s var(--out);transform:translateX(var(--x,0px));touch-action:pan-y}
+#dr.drag{transition:none}
+#dr.gone{visibility:hidden;transition:transform .36s var(--out),visibility 0s .36s}
+#dh{flex:none;display:flex;align-items:center;gap:12px;padding:16px 14px 10px 26px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#dh h2{flex:1;font-size:33px;outline-offset:6px}
+#grip{position:absolute;left:7px;top:50%;width:5px;height:64px;margin-top:-32px;background:repeating-linear-gradient(var(--edge) 0 2px,transparent 2px 6px)}
+#db{flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 22px 24px 26px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin}
+#tx{list-style:none;margin:0;padding:0;display:grid;gap:0}
+#tx li{padding:13px 0;border-top:1px solid var(--line);line-height:1.45}
+#tx li:last-child{border-bottom:1px solid var(--line)}
+#ct{display:grid;gap:10px}
+#ct:empty{display:none}
+#ct .sl{display:grid;gap:0}
+#ct .sl>div{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+#ct .sl output{font:800 30px/1 var(--disp);color:var(--sand)}
+#ct .sl .ends{color:var(--soft);font-weight:500;font-size:15px}
+#ct .four{display:grid;grid-template-columns:1fr 1fr;gap:8px}#ct .four button{padding-inline:8px}
+#ct .try{font-weight:600}
+.sd{list-style:none;margin:0;padding:0;display:flex;gap:5px}.sd li{flex:1;height:6px;border-radius:3px;background:#000;box-shadow:inset 0 0 0 1px var(--line)}.sd .y{background:var(--soft)}.sd .now{background:var(--sand)}
+.co h3{font:800 25px/1.08 var(--disp);display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0}.co p{margin-top:6px;font-size:17px;line-height:1.42}.co .note{font-size:15px}
+.tag{font:700 14px/1 var(--text);padding:5px 8px;border-radius:3px;background:var(--plate2);color:var(--ink)}.tag.me{background:var(--sand);color:var(--dark)}.tag.ok{background:#135c33;color:#fff}.tag.no{background:#8f1d15;color:#fff}
+.cf{display:flex;gap:8px}.cf button:not(.icon){flex:1 1 0;padding-inline:8px;white-space:nowrap}.cf .icon{flex:none;width:48px;padding:0}
+#ct:has(.co){order:-1}
+body:has(.co) .tg{cursor:grab}
+.ft{display:flex;gap:10px;flex-wrap:wrap}.ft .go{flex:1 1 auto}
+#dr footer{color:var(--soft);font-size:15px;line-height:1.5}
+#dr footer a{display:inline-block;padding-block:2px}
+
+/* pre-flight, pause and debrief plates */
+#veil{position:absolute;z-index:5;left:0;right:var(--dr);bottom:var(--lip);top:var(--bar);display:grid;align-items:end;justify-items:start;padding:14px 24px 24px;pointer-events:none}
+.pl{pointer-events:auto;width:min(520px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--deck);border-radius:4px;box-shadow:0 0 0 1px #ffffff1c,0 24px 60px #000b;padding:22px 24px 22px;animation:rise .36s var(--out);scrollbar-width:thin}
+.pl h2{font-size:44px}
+.pl .ft{margin-top:18px}.pl .ft .go{min-height:62px;font-size:21px;flex:1 1 180px}
+.wk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.wk button{flex-direction:column;gap:4px;padding:8px 4px 11px;font-size:17px}
+.wk small{font:500 15px/1.2 var(--text);opacity:.86}
+.wk svg{width:80px;height:54px;overflow:visible}
+.wx{display:flex;align-items:center;gap:16px;margin-top:20px}
+.wx .num{font-size:66px;line-height:.9}.wx .num small{font:600 18px/1 var(--text);color:var(--soft);margin-left:4px}
+.wx p{line-height:1.4}
+.ks{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:18px 0 0;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+.ks dt{display:flex;gap:4px;font-weight:600}.ks dd{margin:0}
+kbd{font:600 15px/1 var(--text);min-width:30px;padding:7px 8px;text-align:center;background:var(--plate2);border-radius:3px;box-shadow:inset 0 1px 0 #ffffff1c,0 2px 0 #000}
+.pl .fine{margin-top:14px;font-size:15px;color:var(--soft)}
+.db{width:min(600px,100%)}
+.db .top{display:grid;grid-template-columns:1fr 216px;gap:18px;align-items:start}
+.db .sc{font:800 132px/.8 var(--disp);font-variant-numeric:tabular-nums;margin-top:10px}
+.db .of{font:600 19px/1.3 var(--text);color:var(--soft);margin-top:12px;display:block}
+.db .of b{color:var(--sand)}
+.db ul{list-style:none;margin:16px 0 0;padding:0}
+.db li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:9px 0;line-height:1.3}
+.db li i{font:700 18px/28px var(--text);width:28px;height:28px;border-radius:50%;text-align:center;color:#08170e;background:var(--go)}
+.db li.k1 i{background:var(--wait);color:#1f1500}.db li.k2 i{background:var(--stop);color:#2a0503}
+.db li b{font-size:25px}.db li b small{font:500 15px/1 var(--text);color:var(--soft)}
+.db li.wait{opacity:0}
+.db li.show{animation:line .3s var(--out)}
+@keyframes line{from{opacity:0;transform:translateX(-18px)}}
+.plot{display:block;width:100%;background:var(--face);border-radius:3px;box-shadow:0 0 0 2px var(--rim)}
+.plot text{font:600 15px var(--text);fill:var(--ink);paint-order:stroke;stroke:#0b0809;stroke-width:5px;stroke-linejoin:round}
+.cd .ft{position:sticky;bottom:-22px;margin:14px -24px -22px;padding:4px 24px 22px;background:var(--deck)}
+.pz{width:min(400px,100%)}
+.pz .ft{display:grid}
+body[data-ph=pause] #cv{filter:brightness(.5)}
+body[data-ph=pause] #hud .tg{visibility:hidden}
+@media(min-width:760px){body[data-ph=pause] #veil{place-items:center}}
+
+/* choose a flight */
+#sel{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+#sel::backdrop{background:var(--bg)}
+#sel>div{max-width:1240px;min-height:100%;margin:auto;padding:0 var(--pad) 22px;display:grid;grid-template-rows:auto 1fr auto;gap:6px}
+#sel header{display:flex;align-items:center;gap:16px;position:sticky;top:0;z-index:2;background:var(--bg);padding-block:calc(12px + env(safe-area-inset-top,0px)) 10px}
+#sel header>div{flex:1}
+#sel header p{color:var(--soft);margin-top:5px}
+#nav{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,minmax(76px,1fr));grid-auto-flow:column;gap:0 40px}
+#nav li{border-top:1px solid var(--line);display:grid}
+#nav button{--a:var(--sand);--b:var(--sky);--c:var(--edge);display:grid;grid-template-columns:46px 112px 1fr auto;gap:14px;text-align:left;background:none;box-shadow:none;border-radius:0;padding:8px 12px;transform:none;justify-content:stretch;align-items:center}
+#nav button:active{transform:translateX(6px)!important}
+@media(hover:hover){#nav button:hover{background:var(--plate)}}
+#nav button[aria-current=true]{--a:var(--act);--b:#1f5f8d;--c:#8d7d7a;background:var(--ink)!important;border-radius:3px}
+#nav .no{font:800 54px/.8 var(--disp);text-align:center}
+#nav svg{width:112px;height:64px;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#nav .ti b{display:block;font:800 29px/1 var(--disp)}
+#nav .ti span{display:block;font:500 16px/1.3 var(--text);opacity:.84;margin-top:3px}
+#nav .sx{display:flex;align-items:center;gap:8px;font:600 15px/1.2 var(--text);white-space:nowrap}
+#nav .sx.no0{color:var(--soft)}#nav [aria-current=true] .sx.no0{color:#5d504c}
+#nav [aria-current=true] .lamp.g{background:#1c8a4d;box-shadow:none}
+#sel>div>.note{font-size:15px;max-width:none}
+
+/* quiz */
+#qz,#rn{position:absolute;z-index:4;inset:0;background:var(--bg);overflow:auto}
+#rn>div{--rt:calc(var(--bar) + env(safe-area-inset-top,0px));max-width:1320px;margin:auto;padding:calc(var(--bar) + 14px + env(safe-area-inset-top,0px)) var(--pad) calc(24px + var(--lip))}
+#qz>div{max-width:1180px;min-height:100%;margin:auto;padding:calc(var(--bar) + 14px + env(safe-area-inset-top,0px)) var(--pad) calc(24px + var(--lip));display:grid;grid-template-rows:auto auto 1fr auto;gap:18px}
+.qs{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;list-style:none;margin:0;padding:0}
+.qs li{height:34px;border-radius:2px;background:#000;box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;font:800 21px/1 var(--disp);color:var(--soft)}
+.qs li.now{background:var(--ink);color:var(--dark)}
+.qs li.y{background:var(--gobg);color:var(--go)}.qs li.n{background:var(--stopbg);color:#ffb0a8}
+#qz h2.q{font-size:clamp(38px,6.4vw,80px);line-height:.98;max-width:17em;text-wrap:balance;align-self:center;padding-block:10px;outline:0}
+.as{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-self:stretch}
+.as button{min-height:128px;padding:20px 26px;font:800 clamp(27px,3.1vw,42px)/1.04 var(--disp);flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;border-radius:4px;box-shadow:inset 0 1px 0 #ffffff1c,0 6px 0 #000}
+.as button:active:not(:disabled){transform:translateY(6px)}
+.as button small{font:600 16px/1.2 var(--text);color:var(--soft);display:flex;align-items:center;gap:8px}
+.as button:disabled{color:var(--soft);background:var(--plate);transform:translateY(5px);box-shadow:none}
+.as button.r:disabled{background:var(--gobg);color:#fff;box-shadow:inset 0 0 0 3px var(--go)}.as button.r small{color:var(--go)}
+.as button.f:disabled{background:var(--stopbg);color:#fff;box-shadow:inset 0 0 0 3px var(--stop)}.as button.f small{color:#ffb0a8}
+.ex{min-height:66px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ex p{flex:1 1 300px;font-size:20px;line-height:1.4}.ex p b{font:800 26px/1 var(--disp);margin-right:6px}
+.ex .go{min-height:60px;min-width:190px;font-size:19px}
+.qe .sc{font:800 clamp(120px,24vw,260px)/.78 var(--disp)}.qe .sc small{font-size:.36em;color:var(--soft)}
+.qe .ms{list-style:none;padding:0;margin:0;max-width:900px}
+.qe .ms li{border-top:1px solid var(--line);padding:11px 0}.qe .ms b{display:block}.qe .ms span{color:var(--soft)}
+
+/* loading */
+#ld{position:absolute;z-index:3;inset:0;background:var(--bg);display:grid;align-content:center;justify-items:center;gap:16px;text-align:center;padding:80px 24px;transition:transform .5s var(--out)}
+#ld.up{transform:translateY(-101%)}
+#ld .t{font:800 clamp(52px,10vw,120px)/.86 var(--disp);max-width:7em}
+#ld span{font-weight:600;max-width:34em}
+#ld i{position:relative;display:block;width:min(420px,78vw);height:26px;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 10%) 0 100%/100% 9px no-repeat,linear-gradient(#000,#000) 0 0/100% 12px no-repeat}
+#ld i b{display:block;height:12px;width:4%;background:var(--sand);transition:width .3s}
+body.no3d #ld{right:var(--dr);padding-bottom:calc(var(--db) + 20px)}
+body.no3d #hud,body.no3d #veil{display:none}
+@media(max-width:759px){body.no3d #ld{align-content:start;padding-top:76px;gap:10px}body.no3d #ld .t{font-size:32px;max-width:none}}
+body.quiz #hud,body.quiz #dr,body.quiz #veil,body.quiz #bx{display:none}
+
+/* which parts show in which state */
+body:not(.fly) #camb,body:not(.fly) #pz,body.no3d #camb,body.no3d #pz{display:none}
+body[data-ph=card] #hud .tg,body[data-ph=card] #inst,body[data-ph=card] #cap,body[data-ph=card] #est,
+body[data-ph=debrief] #hud .tg,body[data-ph=debrief] #inst,body[data-ph=debrief] #cap,body[data-ph=debrief] #est,body[data-ph=debrief] #mapw,
+body[data-ph=pause] #cap,body[data-ph=pause] #est{visibility:hidden}
+body[data-ph=card] #pz,body[data-ph=debrief] #pz,body[data-ph=land] #pz,body[data-ph=card] #camb,body[data-ph=debrief] #camb{visibility:hidden}
+
+/* phone */
+@media(max-width:759px){
+  #bar{gap:5px;padding-inline:8px}
+  #bar button.icon{width:44px}
+  #bar .lab{display:none}#bar .tx{width:46px;padding:0!important}
+  #ms{padding-inline:10px!important;gap:8px}
+  #ms small{display:none}
+  #inst{left:8px;gap:8px}
+  #alt{width:112px}
+  #alt .dial text{font-size:29px}
+  #alt .read{font-size:24px;margin-top:-8px;padding:2px 9px 3px}
+  .tape{width:128px;padding:4px 7px 5px}.tape>b{font-size:23px}.tape>span{font-size:14px}
+  #inst:not(.flat) .tape{grid-template-columns:auto 1fr;column-gap:7px;align-items:center}#inst:not(.flat) .tape>span{grid-column:1/-1}#inst:not(.flat) .tape>b{min-width:46px;white-space:nowrap}#inst:not(.flat) .tape .win{grid-column:2}
+  body[data-ph=card] #rs{visibility:hidden}
+  #inst.flat{right:8px}#inst.flat #tapes{flex-direction:row;width:100%;gap:6px}#inst.flat .tape{width:auto;flex:1 1 0;grid-template-columns:1fr}
+  #mapw{right:8px;width:118px}
+  #mapw p{margin-top:-6px;padding:2px 9px 3px}#mapw p b{font-size:23px}
+  #cap{width:calc(100% - 16px);bottom:34px;font-size:17px;line-height:1.55}
+  #est{bottom:7px}
+  .tg{bottom:122px;width:92px;height:min(290px,calc(100% - 352px))}
+  .tg.l{left:4px}.tg.r{right:4px}
+  #slate{left:14px;bottom:128px}#slate span{font-size:17px}body.hands #slate{left:112px;right:112px;max-width:none}body.hands #slate b{font-size:46px}
+
+  #dr{left:0;right:0;top:auto;width:auto;height:auto;max-height:min(62dvh,540px);transform:translateY(var(--y,0px));border-radius:6px 6px 0 0;box-shadow:0 -1px 0 #ffffff2b,0 -14px 40px #000a}
+  #dh{padding:14px 8px 6px 18px}#dh h2{font-size:26px}
+  #grip{left:50%;top:6px;width:52px;height:4px;margin:0 0 0 -26px;background:var(--edge);border-radius:2px}
+  #db{padding:2px 18px calc(16px + var(--lip) + env(safe-area-inset-bottom,0px));gap:12px}
+  #tx{order:2}.ft{order:3}#dr footer{order:4}#look{order:5}
+  #ct{padding-bottom:8px}
+  body.up #hud .tg,body.up #inst,body.up #mapw,body.up #est{visibility:hidden}
+  body.up #cap{bottom:10px}
+  #veil{padding:8px;justify-items:stretch}
+  .pl{width:100%;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}.pl h2{font-size:34px}
+  .cd .ft{bottom:-16px;margin:10px -16px -16px;padding:4px 16px 16px}
+  .wx{margin-top:14px;gap:12px}.wx .num{font-size:52px}
+  .wk{margin-top:12px}.ks{margin-top:14px;padding-top:12px}
+  .db .top{grid-template-columns:1fr 148px;gap:12px}.db .sc{font-size:90px;margin-top:6px}.db .of{margin-top:8px}.db ul{margin-top:10px}.db li{padding:6px 0}
+  .db .ft{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.db .ft .go{grid-column:1/-1;min-height:58px}.db .fine{margin-top:10px}
+  .plot text{font-size:20px}
+  #nav{grid-template-columns:1fr;grid-template-rows:none;grid-auto-flow:row;grid-auto-rows:minmax(78px,auto)}
+  #nav button{grid-template-columns:34px 78px 1fr auto;gap:10px;padding:8px 4px}
+  #nav svg{width:78px;height:46px}#nav .no{font-size:42px}#nav .ti b{font-size:25px}#nav .ti span{font-size:15px}
+  #nav .sx{flex-direction:column;gap:5px;white-space:normal;width:58px;text-align:center}
+  #nav .no0>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .as{grid-template-columns:1fr;gap:12px}.as button{min-height:92px;padding:14px 18px}
+  .qs li{height:28px;font-size:18px}
+}
+@media(max-width:379px){#rs{padding-inline:4px;letter-spacing:-.02em}#ms svg{display:none}#bar{gap:4px;padding-inline:6px}#mapw{width:108px}#alt{width:102px}.tape{width:120px}}
+/* short, wide screens: a phone on its side */
+@media(max-width:759px) and (max-height:480px){
+  .tg{height:calc(100% - 214px);min-height:140px;bottom:6px}#mapw small{display:none}#mapw p{margin-top:-20px}#cap{width:calc(100% - 210px)}
+  .pz .ft{grid-template-columns:1fr 1fr}.pz .ft .go{grid-column:1/-1;min-height:52px}
+}
+@media(min-width:760px) and (max-height:560px){
+  #dr{width:340px}#alt{width:112px}#alt .dial text{font-size:29px}#alt .read{font-size:24px;margin-top:-8px}
+  .tape{width:140px;padding:4px 7px 5px}.tape>b{font-size:23px}#mapw{width:122px}#mapw small{display:none}
+  .tape{grid-template-columns:auto 1fr;column-gap:7px;align-items:center}.tape>span{grid-column:1/-1}.tape>b{min-width:46px;white-space:nowrap}.tape .win{grid-column:2}
+  #tapes{gap:6px}.pz .ft{grid-template-columns:1fr 1fr}.pz .ft .go{grid-column:1/-1;min-height:52px}
+  .tg{height:min(230px,calc(100% - 214px));min-height:150px;bottom:6px;width:88px}#mapw p{margin-top:-24px}
+  #cap{font-size:17px;bottom:34px}#est{bottom:6px}
+  .pl h2{font-size:32px}.pl{padding:14px 18px}.wx,.ks{margin-top:10px}.cd .ft{bottom:-14px;margin:10px -18px -14px;padding:4px 18px 14px}
+}
+</style></head>
+<body>
+<h1 class="sr">Canopy piloting class</h1>
+<canvas id="cv" role="img" aria-label="3D view of the parachute"></canvas>
+<div id="bx" aria-hidden="true"></div>
+
+<div id="hud">
+  <div id="inst">
+    <div id="alt" hidden><div id="dial" style="width:100%"></div><div class="read num"><span id="hv"></span><small id="hu"></small></div></div>
+    <div id="tapes"></div>
+  </div>
+  <div id="mapw" hidden><canvas id="mp" width="392" height="392" role="img" aria-label="Map, north up: target, wind and you"></canvas><p>Wind <b class="num" id="wv"></b> kt</p><small id="rs"></small></div>
+  <div class="tg l" id="tl" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Left toggle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden></div>
+  <div class="tg r" id="tr" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Right toggle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden></div>
+  <div id="cap" aria-live="polite"></div>
+  <p id="est">Teaching estimate, not RA-1 data</p>
+</div>
+
+<div id="veil" hidden></div>
+<section id="qz" aria-label="Quiz" hidden></section>
+<section id="rn" aria-label="Run-in and speeds" hidden><div></div></section>
+<div id="ld" role="status"><p class="t solo" aria-hidden="true">Canopy piloting class</p><span>Loading the 3D canopy</span><i><b></b></i></div>
+
+<div id="bar">
+  <button id="pv" class="icon" aria-label="Previous lesson" title="Previous lesson (Page Up)"><svg class="i" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>
+  <button id="ms" aria-haspopup="dialog" title="All lessons (M)"><span class="num" id="mn"></span><span class="nm" id="mt"></span><small id="pr"></small><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <button id="nv" class="icon" aria-label="Next lesson" title="Next lesson (Page Down)"><svg class="i" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></button>
+  <span class="gap"></span>
+  <button id="camb" class="tx" title="Change camera (C)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg><span class="lab" id="cl"></span></button>
+  <button id="pz" class="icon" aria-label="Pause" title="Pause (P)"><svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
+  <button id="nt" class="tx" aria-expanded="false" aria-controls="dr" title="Lesson notes (N)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/></svg><span class="lab">Notes</span></button>
+</div>
+
+<aside id="dr" aria-label="Lesson notes">
+  <span id="grip" aria-hidden="true"></span>
+  <div id="dh"><h2 id="h" tabindex="-1"></h2><button id="dx" class="icon bare" data-sfx=""><svg class="i" viewBox="0 0 24 24"><path/></svg></button></div>
+  <div id="db">
+    <ul id="tx"></ul>
+    <div id="ct"></div>
+    <div class="ft" id="ft"></div>
+    <p class="note" id="look" style="font-size:15px">Drag the picture to look around. Pinch or use the wheel to zoom. Double-tap to go back.</p>
+    <footer><p>Ground study only. The flight model is a teaching estimate, not RA-1 data. Your instructor, unit SOP and the RA-1 manual come first, and they set the heights. Emergency drills and collision rules follow the <a href="https://uspa.org/sim/4-1" target="_blank" rel="noopener">USPA manual</a> and its <a href="https://www.uspa.org/case-studies-canopy-flight-emergency-procedures" target="_blank" rel="noopener">canopy drill cases</a>, written for sport canopies.</p></footer>
+  </div>
+</aside>
+
+<dialog id="sel" aria-label="Choose a lesson"><div>
+  <header><div><h2>Choose a flight</h2><p id="pr2"></p></div><button class="icon" id="sx" aria-label="Close" data-sfx="back">✕</button></header>
+  <ol id="nav"></ol>
+  <p class="note">Ground study only. The flight model is a teaching estimate, not RA-1 data.</p>
+</div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="../film.js"></script><script src="../craft.js"></script><script src="../runin.js"></script><script src="sim.js"></script><script src="world.js"></script><script src="scenes.js"></script>
+<script>{
+const $ = i => document.getElementById(i), B = document.body, KEY = 'canopy-class';
+let st = { done: [], best: null };
+try { const o = JSON.parse(localStorage.getItem(KEY)); if (o?.done) st = o } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)) } catch {} };
+
+// ---------- lessons and quiz
+const L = [
+['Brakes','Airspeed is control',['Speed gives the wing lift and lets the flare work.','Pull and release the toggles smoothly. A sudden release makes the canopy dive.','Find the stall point high up, with your instructor’s approval, so you know where not to go.']],
+['Turns','Turn without losing height',['Look first: left, right and below. Then turn.','For a flat turn, pull both toggles down, then pull one a little deeper.','Low and pointing the wrong way? A straight downwind landing is safer than a low turn.']],
+['Wind','Air speed and ground speed',['The canopy feels the same in any wind. Only your path over the ground changes.','Upwind of the target you can afford to drift. Downwind of it, you may not get back.','Stay clear of the air behind trees, buildings and hills. It is rough and can collapse the canopy.']],
+['Pattern','Fly a predictable landing pattern',['Three legs: with the wind, across it, then into it for landing.','Reach each leg at the height your SOP gives. The heights here, 1,000, 600 and 300 ft, are only an example.','Same pattern, same direction for everyone. It keeps canopies apart.','More wind: start the downwind leg farther upwind, and turn onto final closer to the target.']],
+['Flare','Flare at the right height',['Fly the last part at full speed, toggles up, wing level, eyes ahead.','Pull both toggles down together and smoothly. Finish as your feet arrive.','The right height depends on canopy, load and wind. Your instructor sets yours.','Feet and knees together. If it is not a soft landing, do a parachute landing fall.']],
+['Stack','Fly in a stack',['Hold the spacing your unit orders. Keep the jumper ahead in sight all the time.','Getting low on the one ahead? A little brake slows your descent. Small, smooth changes only.','Never spiral or turn hard above or through the stack. Leave to the outside, and look first.','Break up at the ordered height, so each jumper has room for a landing pattern.']],
+['Avoid','Keep clear of other canopies',['Most collisions happen just after opening or below 1,000 ft in the pattern.','The lower jumper has the right of way.','Head-on: both turn right, unless left is clearly the way out.','Just opened and close to someone? Rear risers turn you before the toggles are free.','Tangled? Talk to each other and follow your unit’s entanglement drill.']],
+['Low drills','Emergencies close to the ground',['Three priorities, in this order: wing level, clear area, flare with feet and knees together.','A level wing matters more than the perfect landing spot.','Practice these drills high up, above your decision height, on a jump planned for it.','Cannot reach the target? Pick another landing area early, at the height your SOP gives. Do not stretch for the target.']],
+['Fly it','Fly it yourself',['On Easy, follow the gold arrow. The line at the bottom tells you which toggle to pull.','Drag the L and R toggles down. On a keyboard: left and right arrows turn, down arrow brakes and flares. R starts again.','On the map, the arrow shows where the wind blows. Land facing against it.','Lose height upwind of the target. Then fly past it with the wind, and turn to face the wind by about 300 ft.','Toggles up on final. Flare at 3 to 5 m, about 10 to 15 ft.']]];
+const Q = [
+['You are low and flying downwind. What do you do?',['Turn hard into the wind','Fly straight, wing level, and flare'],1,'Low turns cause the worst landings. A straight downwind landing is safer.'],
+['Which turn loses the least height?',['A turn from deep brakes','A turn from full flight'],0,'Brakes first, then a small difference between the toggles, gives a flat turn.'],
+['Two canopies meet head-on. What do both do?',['Turn left','Turn right'],1,'Both turn right, unless left is clearly the only way out.'],
+['Who has the right of way?',['The higher jumper','The lower jumper'],1,'The lower jumper cannot see you well and has fewer options.'],
+['You started the flare too high. What next?',['Hold the toggles, then finish the flare low','Let the toggles up and start again'],0,'Letting them up makes the canopy dive at the ground.'],
+['Canopy speed 20 knots, wind 15 knots. Into the wind, how fast over the ground?',['5 knots','35 knots'],0,'20 minus 15 is 5. With the wind it would be 35.'],
+['The ground wind rises. What happens to your final leg?',['It covers less ground','It covers more ground'],0,'You fly into a stronger wind, so turn onto final closer to the target.'],
+['Where is the lead in a stack?',['Lowest and in front','Highest and at the back'],0,'Everyone behind can then see the canopy they follow.'],
+['You have line of sight to a perfect spot, but the wing is banked. What comes first?',['Reaching the spot','Leveling the wing'],1,'Landing with a level wing outranks landing in the ideal place.'],
+['Just after opening, another canopy is very close. The brakes are still stowed. What turns you fastest?',['Rear risers','Finding the toggles first'],0,'Rear risers work at once, before you release the brakes.']];
+
+const FLY = 8, RUN = 9, QZ = 10;                    // RUN is the run-in class, the same one as in HARP
+const isD = i => i < 8 || i === RUN ? st.done.includes(i) : i === FLY ? st.fly >= 70 : st.best === 10;
+const names = [...L.map(l => l[0]), 'Run-in', 'Quiz'];
+let cur = 0;
+
+// small drawings for the flight list: sand is you, sky is the wind or the other jumper
+const can = (x, y, s, c) => `<path stroke="var(--${c})" d="M${x - 15 * s} ${y}Q${x} ${y - 15 * s} ${x + 15 * s} ${y}Q${x} ${y - 6 * s} ${x - 15 * s} ${y}L${x} ${y + 17 * s}L${x + 15 * s} ${y}"/>`;
+const PIC = [
+  can(56, 25, 1.5, 'a') + '<path stroke="var(--c)" d="M22 10V36M90 10V24"/><circle cx="22" cy="42" r="5" stroke="var(--c)"/><circle cx="90" cy="30" r="5" stroke="var(--c)"/>',
+  '<path stroke="var(--c)" stroke-dasharray="1 7" d="M26 60V36Q26 14 48 14H100"/><path stroke="var(--a)" d="M44 60V42Q44 30 56 30H98M90 23L98 30L90 37"/>',
+  '<path stroke="var(--a)" d="M10 22H100M91 14L100 22L91 30"/><path stroke="var(--b)" d="M100 40H70M78 33L70 40L78 47"/><path stroke="var(--c)" d="M10 54H64M57 48L64 54L57 60"/>',
+  '<path stroke="var(--a)" d="M92 6V52H34V28M27 36L34 28L41 36"/><path stroke="var(--b)" d="M34 6V18M28 12H40"/>',
+  '<path stroke="var(--c)" d="M6 59H106"/><path stroke="var(--a)" d="M8 8L62 42Q76 52 100 52M92 46L100 52L92 58"/>',
+  can(88, 40, .8, 'a') + can(64, 29, .75, 'b') + can(42, 19, .7, 'b') + can(22, 10, .65, 'b'),
+  '<path stroke="var(--a)" d="M50 61V44Q50 30 74 26M66 21L74 26L68 33"/><path stroke="var(--b)" d="M58 3V20Q58 34 34 38M42 43L34 38L40 31"/>',
+  '<path stroke="var(--c)" d="M66 58V34L83 20L100 34V58Z"/><path stroke="var(--a)" d="M8 8Q40 22 44 40Q45 50 34 57M44 57H34V47"/>',
+  '<circle cx="74" cy="34" r="20" stroke="var(--c)"/><path stroke="var(--b)" d="M74 27V41M67 34H81"/><path stroke="var(--a)" d="M8 10Q34 0 40 22Q44 50 24 48Q8 44 24 32Q46 22 66 32"/>',
+  '<path stroke="var(--a)" stroke-dasharray="7 6" d="M6 46L104 14"/><path stroke="var(--b)" d="M36 6V26M30 20L36 26L42 20"/><circle cx="64" cy="48" r="6" stroke="var(--c)"/><path stroke="var(--a)" d="M92 26L104 14L88 11"/>',
+  '<rect x="8" y="8" width="96" height="20" rx="2" stroke="var(--c)"/><rect x="8" y="38" width="96" height="20" rx="2" stroke="var(--a)"/><path stroke="var(--a)" d="M18 48L24 53L34 43"/>'];
+
+const progress = () => `${st.done.filter(x => x < 8 || x === RUN).length} of 9 lessons done` + (st.fly != null ? `, best landing ${st.fly}` : '') + (st.best != null ? `, quiz ${st.best} of 10` : '');
+const status = i => i < 8 || i === RUN ? (isD(i) ? 'Done' : 'Not done') : i === FLY ? (st.fly != null ? `Best ${st.fly}` : 'Not flown') : st.best != null ? `Best ${st.best} of 10` : 'Not taken';
+function nav() {
+  $('nav').innerHTML = names.map((n, i) => `<li><button data-l="${i}" aria-current="${cur === i}"><span class="no">${i < QZ ? i + 1 : '?'}</span><svg viewBox="0 0 112 64" aria-hidden="true">${PIC[i]}</svg><span class="ti"><b>${n}</b><span>${i < 9 ? L[i][1] : i === RUN ? 'Line of run, standoff, dispersion, airspeed' : 'Ten questions on the lessons'}</span></span><span class="sx ${/^Not/.test(status(i)) ? 'no0' : ''}"><i class="lamp ${isD(i) ? 'g' : ''}"></i><span>${status(i)}</span></span></button></li>`).join('');
+  $('pr').textContent = $('pr2').textContent = progress();
+  $('mn').textContent = cur < QZ ? cur + 1 : '';
+  $('mt').textContent = names[cur];
+  $('pv').disabled = cur === 0;
+  $('nv').disabled = cur === QZ;
+}
+const openSel = () => { nav(); if (cur === FLY && ph === 'fly') pause(); $('sel').showModal(); UI.sfx('move'); $('nav').querySelector('[aria-current=true]').focus() };
+
+// ---------- state of the class
+let stp = 0, demo = 0, tries = 0;                                                 // step of the lesson, "Show me" running, how often this turn was flown
+let W = null, sc = null, U = null, tm = 0, last = 0, lastCap = '', said = new Set, vals = {};
+let ph = '', back = '', slow = 0, orbit = 0, swoop = 0, resT = 0, track = [], trT = 0;
+const setPh = p => { ph = p; B.dataset.ph = p; phAt = performance.now() };
+let phAt = 0;
+const over = () => ph === 'card' || ph === 'pause' || ph === 'debrief';           // a plate is up and has the keys
+
+// ---------- toggles
+const tog = { l: 0, r: 0 }, rel = { l: 0, r: 0 }, TG = { l: $('tl'), r: $('tr') }, notch = { l: 0, r: 0 };
+for (const k in TG) TG[k].innerHTML = `<div class="web"></div><div class="q"></div><div class="ln"></div><div class="ring"></div><div class="hd"><svg viewBox="0 0 76 86" aria-hidden="true"><path d="M38 3a9 9 0 0 1 9 9v8H29v-8a9 9 0 0 1 9-9z" fill="#b9aea2" stroke="#0b0809" stroke-width="2"/><circle cx="38" cy="12" r="3.6" fill="#0b0809"/><path d="M22 17h32c5 0 8 3 9 8l8 44c1 8-4 13-11 13H16C9 82 4 77 5 69l8-44c1-5 4-8 9-8z" fill="#8c1d3a" stroke="#0b0809" stroke-width="2"/><path d="M25 22h26c4 0 6 2 7 6l7 39c1 6-2 9-7 9H18c-5 0-8-3-7-9l7-39c1-4 3-6 7-6z" fill="none" stroke="#e39bb0" stroke-width="1.6" stroke-dasharray="4 3.4"/></svg><b>${k.toUpperCase()}</b><em></em></div>`;
+const PADT = 20, HND = 86;
+function paint() {
+  for (const k in TG) {
+    const e = TG[k], v = tog[k], H = e.clientHeight - PADT - HND, p = Math.round(v * 100);
+    if (H > 0) {
+      e.querySelector('.hd').style.transform = `translateY(${(v * H).toFixed(1)}px)`;
+      e.querySelector('.ln').style.transform = `scaleY(${((v * H + 8) / 100).toFixed(3)})`;
+    }
+    if (e.lastV === p) continue;
+    e.lastV = p;
+    e.setAttribute('aria-valuenow', p);
+    e.querySelector('em').textContent = p + '%';
+  }
+}
+const push = () => { if (sc?.f && U.man) { sc.f.cl = tog.l; sc.f.cr = tog.r } paint() };
+const man = () => { const b = $('auto'); if (b) { b.hidden = !U.man; layout() } };
+const grab = () => { if (demo && SC[cur].steps) { step(stp); UI.toast('You have control', { ms: 1200 }) } };            // any pull during "Show me" hands over the toggles
+const take = k => { if (!U.man) { U.man = 1; if (k) rel[k === 'l' ? 'r' : 'l'] = 1; man() } };
+function clicks(k) {                                                              // a click felt at every quarter of the pull
+  const n = Math.round(tog[k] * 4);
+  if (n !== notch[k]) { notch[k] = n; UI.sfx(n === 4 ? 'latch' : 'detent') }
+}
+for (const k in TG) {
+  const e = TG[k], other = k === 'l' ? 'r' : 'l';
+  let on = null, off = 0;
+  const at = v => { const r = e.getBoundingClientRect(); return (v.clientY - r.top - PADT - HND / 2) / (r.height - PADT - HND) };
+  const mv = v => {
+    const x = cl(at(v) + off);
+    tog[k] = x;
+    if (v.shiftKey) tog[other] = x;                                               // a mouse has one hand: Shift pulls both
+    take(k); clicks(k); push();
+  };
+  // a finger on the handle holds it where it is, without a jump
+  e.onpointerdown = v => { if (v.button) return; grab(); off = Math.abs(tog[k] - at(v)) < .22 ? tog[k] - at(v) : 0; on = v.pointerId; e.setPointerCapture(on); e.classList.add('on'); if (W) W.touch[k] = 1; rel[k] = 0; if (U.key) U.key = 0; mv(v); v.preventDefault() };
+  e.onpointermove = v => { if (v.pointerId === on) mv(v) };
+  e.onpointerup = e.onpointercancel = v => { if (v.pointerId !== on) return; on = null; e.classList.remove('on'); if (W) W.touch[k] = 0; if (U.spring) { rel[k] = 1; if (v.shiftKey) rel[other] = 1 } };
+  e.oncontextmenu = v => v.preventDefault();
+  e.onkeydown = v => {
+    const x = { ArrowDown: tog[k] + .1, ArrowUp: tog[k] - .1, Home: 0, End: 1 }[v.key];
+    if (x === undefined) return;
+    v.preventDefault(); v.stopPropagation(); grab(); rel.l = rel.r = 0;
+    tog[k] = cl(x); take(k); clicks(k); push();
+  };
+}
+
+// ---------- keyboard. The app shell sends arrow keys here as events on window
+const keys = {}, KM = { a: 'ArrowLeft', d: 'ArrowRight', s: 'ArrowDown', w: 'ArrowUp' };
+const typing = e => e.target.matches?.('input:not([type=range]),textarea,select') || e.ctrlKey || e.metaKey || e.altKey;
+addEventListener('keydown', e => {
+  if (typing(e)) return;
+  const low = e.key.toLowerCase(), k = KM[low] || e.key, dlg = $('sel').open, act = document.activeElement;
+  if (k.startsWith('Arrow') && (dlg || over() || cur > FLY || dw === 'full' && (side ? $('dr').contains(act) : true))) {      // move between keys on the screen
+    if (e.target.matches?.('input')) return;
+    e.preventDefault(); if (!e.repeat || dlg) UI.nudge(k.slice(5).toLowerCase());
+    return;
+  }
+  if (dlg) return;
+  if (e.key === 'Escape') {
+    if (ph === 'fly') { e.preventDefault(); pause() }
+    else if (ph === 'pause') { e.preventDefault(); resume() }
+    return;
+  }
+  if (!e.repeat && low === 'm') { openSel(); return }
+  if (e.key === 'PageDown' && cur < QZ) { e.preventDefault(); UI.sfx('tick'); show(cur + 1, 1); return }
+  if (e.key === 'PageUp' && cur > 0) { e.preventDefault(); UI.sfx('tick'); show(cur - 1, 1); return }
+  if (!e.repeat && low === 'n' && cur < RUN) { notes(); return }
+  if (cur === QZ) { const n = +e.key || { a: 1, b: 2 }[low]; $('qz').querySelectorAll('[data-o]:not(:disabled)')[n - 1]?.click(); return }
+  if (!U || !SC[cur]?.hand || !W?.near) return;
+  if (cur === FLY && !e.repeat) {
+    if (low === 'r') { again(); return }
+    if (low === 'c') { camera(); return }
+    if (low === 'p') { ph === 'pause' ? resume() : pause(); return }
+    if (e.key === 'Enter' && over() && !act?.matches('button,a')) { primary(); return }
+  }
+  if (!k.startsWith('Arrow') || e.target.matches?.('input')) return;
+  e.preventDefault(); grab();
+  keys[k] = 1; rel.l = rel.r = 0;
+  take();
+}, true);
+addEventListener('keyup', e => { delete keys[KM[e.key.toLowerCase()] || e.key] });
+const letGo = () => { for (const k in keys) delete keys[k] };
+addEventListener('blur', letGo);
+
+// ---------- gamepad: triggers or stick axes are the toggles. A or Start flies again, B pauses, Y changes the camera
+let padOn = 0, padB = [];
+addEventListener('gamepadconnected', () => { padOn = 1; if (ph === 'card') card() });
+addEventListener('gamepaddisconnected', () => { padOn = 0 });
+function gamepad() {
+  if (!padOn) return;
+  const g = [...(navigator.getGamepads?.() || [])].find(p => p?.connected);
+  if (!g) return;
+  const was = padB, now = padB = g.buttons.map(b => b.pressed), hit = i => now[i] && !was[i];
+  if ((hit(0) || hit(9)) && cur === FLY && W?.near && performance.now() - phAt > 350 && !$('sel').open) {
+    if (hit(0) && ph === 'pause') resume(); else if (over()) primary(); else again();
+    return;
+  }
+  if (hit(1) && ph === 'fly') pause();
+  if (hit(3) && ph === 'fly') camera();
+  if (!UI.inShell && (over() || cur > FLY || $('sel').open)) {                   // inside the app the shell moves the focus
+    [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right']].forEach(([i, d]) => hit(i) && UI.nudge(d));
+    if (hit(0) && cur !== FLY) document.activeElement?.click?.();
+  }
+  if (!U || !SC[cur]?.hand || over()) return;
+  const ax = i => { const v = g.axes[i] || 0; return v > .12 ? cl((v - .12) / .83) : 0 };
+  const l = Math.max(g.buttons[6]?.value || 0, ax(1)), r = Math.max(g.buttons[7]?.value || 0, ax(3));
+  if (l > .03 || r > .03) { grab(); U.pad = 1 }
+  if (!U.pad) return;
+  take();
+  tog.l = l; tog.r = r; clicks('l'); clicks('r'); push();
+  if (l < .03 && r < .03) U.pad = 0;
+}
+
+function hands(dt) {
+  if (!U?.man) { if (sc?.f && !TG.l.hidden && (tog.l !== sc.f.cl || tog.r !== sc.f.cr)) { tog.l = sc.f.cl; tog.r = sc.f.cr; paint() } return }   // the handles follow the demonstration
+  let kl = null, kr = null;
+  if (U.key || Object.keys(keys).length) {
+    U.key = 1;
+    const d = keys.ArrowDown ? U.dn : 0;                                           // down pulls both, an arrow with it pulls that side deeper
+    kl = d && !keys.ArrowLeft ? d : d ? Math.min(1, d + .4) : keys.ArrowLeft ? .75 : 0;
+    kr = d && !keys.ArrowRight ? d : d ? Math.min(1, d + .4) : keys.ArrowRight ? .75 : 0;
+    if (keys.ArrowDown && keys.ArrowUp) kl = kr = .5;
+  }
+  const q = Math.min(1, dt * 3.2), up = U.slow ? dt * .28 : q;                       // keys cannot be let up slowly, so some steps do it for them
+  for (const [k, v] of [['l', kl], ['r', kr]]) if (v !== null) { tog[k] += Math.max(-up, Math.min(q, v - tog[k])); clicks(k) }
+  if (U.key && !Object.keys(keys).length && tog.l < .01 && tog.r < .01) U.key = 0;
+  for (const k of ['l', 'r']) if (rel[k]) {                                       // spring back up
+    tog[k] = Math.max(0, tog[k] - dt * 1.6);
+    if (!tog[k]) { rel[k] = 0; notch[k] = 0; UI.sfx('unlatch'); UI.bump(TG[k], 'pop') }
+  }
+  push();
+}
+
+// ---------- instruments
+const NS = 'http://www.w3.org/2000/svg';
+const RULE = { m: [5, 10, 100], kt: [7.4, 5, 70], 'm/s': [30, 1, 30], '%': [1.5, 25, 100], '°': [3.4, 10, 90] };     // pixels per unit, numbered step, end
+let gauges = [], dialA = null, dialKey = '', want = null;
+const split = v => { const m = v.match(/^(-?[\d,.]+)\s*(.*)$/); return m ? [+m[1].replace(/,/g, ''), m[2], m[1]] : [0, '', v] };
+function tape(label, unit) {
+  const [px, step, end] = RULE[unit] || RULE.kt, e = document.createElement('div');
+  let s = '';
+  for (let v = 0; v <= end; v += step / 5) {
+    const x = (v * px).toFixed(1), M = Math.abs(v / step - Math.round(v / step)) < .01;
+    s += `<path d="M${x} 0V${M ? 10 : 6}" stroke="${M ? '#f4ede3' : '#8d7d7a'}" stroke-width="${M ? 2 : 1}"/>` + (M ? `<text x="${x}" y="24">${Math.round(v)}</text>` : '');
+  }
+  e.className = 'tape';
+  e.innerHTML = `<span>${label}</span><b class="num"><span></span><small>${unit}</small></b><div class="win" aria-hidden="true"><svg width="1" height="28" xmlns="${NS}">${s}</svg><i></i></div>`;
+  $('tapes').append(e);
+  return { label, px, v: null, n: e.querySelector('b span'), s: e.querySelector('svg') };
+}
+function flush(dt) {
+  if (!want) return;
+  const hgt = want.find(a => a[0] === 'Height'), rest = want.filter(a => a !== hgt);
+  if (gauges.length !== rest.length || gauges.some((g, i) => g.label !== rest[i][0])) {
+    $('tapes').replaceChildren();
+    gauges = rest.map(a => tape(a[0], split(a[1])[1]));
+    $('inst').classList.toggle('flat', !hgt);
+  }
+  $('alt').hidden = !hgt;
+  if (hgt) {
+    const [v, u, t] = split(hgt[1]), key = u + cur;
+    if (dialKey !== key) {
+      dialKey = key;
+      const max = u === 'ft' ? 1000 : cur === 4 ? 20 : 40;
+      dialA = UI.dial($('dial'), { max, step: max / (max === 40 ? 8 : 10), label: 'Height', unit: u, value: v, num: x => u === 'ft' ? x / 100 : x, zones: u === 'ft' ? [[0, 300, '#e6c48f']] : [] });
+      $('hu').textContent = u;
+    }
+    const h = sc?.f?.h;                                                           // the live height moves the needle, the reading stays as given
+    dialA.set(cur === FLY && h !== undefined ? h / .3048 : v, document.hidden);
+    const show = v >= 1000 ? v.toLocaleString('en-US') : t;
+    if ($('hv').textContent !== show) $('hv').textContent = show;
+  }
+  rest.forEach((a, i) => {
+    const g = gauges[i], [v, , t] = split(a[1]);
+    g.v = g.v === null ? v : g.v + (v - g.v) * Math.min(1, dt * 7);
+    if (g.n.textContent !== t) g.n.textContent = t;
+    g.s.style.transform = `translateX(${(-g.v * g.px).toFixed(1)}px)`;
+  });
+}
+
+// wind and target map. North is up, the target is in the middle
+let mapR = 300, flow = 0, arrowSide = 1, arrowAt = 1;
+function mini(dt) {
+  const o = sc?.map?.();
+  if (!o) return;
+  const c = $('mp'), css = c.clientWidth || 118, g = c.getContext('2d'), f = o.f, dist = Math.hypot(f.x, f.z);
+  const want = [100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000].find(r => r >= dist * 1.12) || 4000;
+  mapR += (want - mapR) * Math.min(1, dt * 5);
+  const px = Math.round(css * Math.min(2, devicePixelRatio || 1));
+  if (c.width !== px) c.width = c.height = px;
+  const z = px / 200, k = 78 / mapR, wx = Math.sin(o.wd), wy = -Math.cos(o.wd), big = css > 150;
+  g.setTransform(z, 0, 0, z, px / 2, px / 2);
+  g.clearRect(-100, -100, 200, 200);
+  g.lineCap = g.lineJoin = 'round';
+  g.fillStyle = '#0b0809'; g.beginPath(); g.arc(0, 0, 99, 0, 7); g.fill();
+  g.strokeStyle = '#574a4a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 97.5, 0, 7); g.stroke();
+  for (let i = 0; i < 36; i++) {
+    const a = i * Math.PI / 18, M = i % 9 === 0, r = M ? 84 : 89;
+    g.strokeStyle = M ? '#f4ede3' : '#8d7d7a'; g.lineWidth = M ? 3 : 1.4;
+    g.beginPath(); g.moveTo(Math.sin(a) * r, -Math.cos(a) * r); g.lineTo(Math.sin(a) * 95, -Math.cos(a) * 95); g.stroke();
+  }
+  // moving air: streaks run the way the wind blows
+  g.save(); g.beginPath(); g.arc(0, 0, 80, 0, 7); g.clip();
+  flow = (flow + dt * o.ws * 4) % 40;
+  g.rotate(o.wd);
+  g.strokeStyle = '#86b9dc'; g.globalAlpha = .42; g.lineWidth = 2;
+  for (let x = -75; x <= 75; x += 25) for (let y = -120; y <= 120; y += 40) { const yy = y - flow + (Math.abs(x) % 50 ? 20 : 0); g.beginPath(); g.moveTo(x, yy + 8); g.lineTo(x, yy - 8); g.stroke() }
+  g.restore();
+  g.strokeStyle = '#6f6260'; g.lineWidth = 1.5;
+  for (const r of [39, 78]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke() }
+  if (o.legs) { g.strokeStyle = '#f4ede3'; g.lineWidth = 2.5; g.setLineDash([5, 5]); g.beginPath(); o.legs.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x * k, p.z * k)); g.stroke(); g.setLineDash([]) }
+  // path flown
+  g.save(); g.beginPath(); g.arc(0, 0, 84, 0, 7); g.clip();
+  g.strokeStyle = '#e6c48f'; g.lineWidth = 3; g.beginPath();
+  track.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p[0] * k, p[1] * k)); g.lineTo(f.x * k, f.z * k); g.stroke();
+  g.restore();
+  // target
+  g.strokeStyle = '#ff7a35'; g.lineWidth = 7; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.moveTo(0, -9); g.lineTo(0, 9); g.stroke();
+  // wind arrow, beside the line of the wind and on the side where you are not
+  const cross = (f.x * -wy + f.z * wx) * k;
+  if (Math.abs(cross) > 24) arrowSide = cross > 0 ? -1 : 1;
+  arrowAt += (arrowSide - arrowAt) * Math.min(1, dt * 6);
+  const ox = -wy * 52 * arrowAt, oy = wx * 52 * arrowAt, s = [ox - wx * 25, oy - wy * 25], e = [ox + wx * 25, oy + wy * 25], a = Math.atan2(e[1] - s[1], e[0] - s[0]);
+  for (const [col, w] of [['#0b0809', 11], ['#86b9dc', 6]]) {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(...s); g.lineTo(...e);
+    g.moveTo(e[0] - 15 * Math.cos(a - .6), e[1] - 15 * Math.sin(a - .6)); g.lineTo(...e); g.lineTo(e[0] - 15 * Math.cos(a + .6), e[1] - 15 * Math.sin(a + .6)); g.stroke();
+  }
+  // you
+  g.save(); g.translate(f.x * k, f.z * k); g.rotate(f.hd);
+  g.fillStyle = '#f4ede3'; g.strokeStyle = '#0b0809'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  g.fillStyle = '#f4ede3'; g.font = `800 ${big ? 20 : 26}px "Sofia Sans Extra Condensed","Arial Narrow",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [t, x, y] of big ? [['N', 0, -71], ['E', 72, 0], ['S', 0, 71], ['W', -72, 0]] : [['N', 0, -68]]) { g.lineWidth = 5; g.strokeStyle = '#0b0809'; g.strokeText(t, x, y); g.fillText(t, x, y) }
+  const wt = String(Math.round(o.ws / KT));
+  if ($('wv').textContent !== wt) $('wv').textContent = wt;
+  const rt = `Outer ring ${want.toLocaleString('en-US')} m`;
+  if ($('rs').textContent !== rt) $('rs').textContent = rt;
+}
+
+// ---------- controls of a lesson
+function ctl() {
+  const S = SC[cur], c = $('ct');
+  if (S.steps) return coach();
+  if (cur === FLY) {
+    c.innerHTML = '<div class="row"><button id="ag2" class="go">Start again</button><button id="cw">Choose the wind</button></div><p class="note">Arrow keys: ← → turn, ↓ flare</p>';
+    $('ag2').onclick = () => { drawer('away'); again(); $('ag2').blur() };
+    $('cw').onclick = () => { drawer('away'); card() };
+    return;
+  }
+  c.innerHTML = (S.opt ? `<div class="${S.opt.length > 3 ? 'four' : 'seg'}" role="group" aria-label="Show">${S.opt.map((o, i) => `<button data-o2="${i}" aria-pressed="${(U.opt || 0) === i}">${o}</button>`).join('')}</div>` : '')
+    + (S.range ? `<div class="sl"><div><label for="rg">${S.range[0]}</label><output id="ro" for="rg"></output></div><input id="rg" type="range" min="${S.range[1]}" max="${S.range[2]}" step="${cur === 4 ? .5 : 1}" value="${U.val}"><div class="ends"><span>${S.range[4]}</span><span id="rv">${S.range[5]}</span></div></div>` : '')
+    + (cur === 0 ? '<div class="row"><span class="try">Drag the L and R toggles to try it.</span><button id="auto" hidden>Show me again</button></div>' : '');
+  c.querySelectorAll('[data-o2]').forEach(b => b.onclick = () => {
+    U.opt = +b.dataset.o2; (vals[cur] ??= {}).o = U.opt; said.clear();
+    c.querySelectorAll('[data-o2]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  if (S.range) {
+    const unit = S.range[5].replace(/[\d.]+\s*/, ''), put = () => { $('ro').textContent = U.val + (unit ? ' ' + unit : '') };
+    put();
+    $('rg').oninput = e => { U.val = +e.target.value; (vals[cur] ??= {}).v = U.val; put() };
+  }
+  if ($('auto')) $('auto').onclick = () => { U.man = 0; tog.l = tog.r = 0; paint(); start() };
+}
+
+// a step of a lesson: what to do, "Show me" for a demonstration, and the way on. The toggles are live in every step
+const turnOn = () => !!SC[cur]?.steps && !demo;
+function coach() {
+  const S = SC[cur], n = S.steps.length, s = S.steps[stp], me = turnOn(), last = stp === n - 1, next = cur < 7 ? 'Next lesson' : 'Now fly it';
+  const hint = me && !stp && !tries ? matchMedia('(pointer:coarse)').matches ? 'Use both thumbs: one on L, one on R.' : 'Keys: ← → one toggle, ↓ both. Mouse: drag L or R, hold Shift for both.' : '';
+  $('ct').innerHTML = `<ol class="sd" aria-label="Step ${stp + 1} of ${n}">${S.steps.map((_, i) => `<li class="${i < stp ? 'y' : i === stp ? 'now' : ''}"></li>`).join('')}</ol>
+    <div class="co" id="co" role="status"><h3><span class="tag ${me ? 'me' : ''}">${me ? 'You fly' : 'Show me'}</span>${s.n}</h3><p>${me ? s.y : s.t}</p>${hint ? `<p class="note">${hint}</p>` : ''}</div>
+    <div class="cf"><button id="sb" class="icon" aria-label="Step back" data-sfx="back" ${!stp && !cur && !demo ? 'disabled' : ''}><svg class="i" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></button>${me ? '<button id="sh" data-sfx="">Show me</button>' : ''}<button id="sa" data-sfx="" class="${me ? '' : 'go'}" ${me ? 'hidden' : ''}>${me ? 'Again' : 'My turn'}</button><button id="sn">${last ? next : 'Next'}</button></div>`;
+  $('sb').onclick = () => demo ? step(stp) : stp ? step(stp - 1) : show(cur - 1);
+  $('sn').onclick = () => last ? leave() : step(stp + 1);
+  $('sa').onclick = () => { if (me) tries++; step(stp) };
+  if ($('sh')) $('sh').onclick = () => step(stp, 1);
+}
+function step(i, t = 0) {
+  if (i !== stp) tries = 0;
+  stp = i; demo = t;
+  start(); layout();
+  if (turnOn()) document.activeElement?.blur?.(); else $('sa')?.focus({ preventScroll: true });
+}
+const leave = () => { if (!st.done.includes(cur)) { st.done.push(cur); UI.sfx('done') } save(); show(cur + 1, 1) };
+function outcome(ok, t) {
+  const c = $('co');
+  c.className = 'co ' + (ok ? 'ok' : 'no');
+  c.innerHTML = `<h3><span class="tag ${ok ? 'ok' : 'no'}">${ok ? '✓ Good' : '✕ Again'}</span>${ok ? 'You have it' : 'Not yet'}</h3><p>${t}</p>`;
+  $('sa').hidden = false; $('sn').classList.toggle('go', !!ok); $('sa').classList.toggle('go', !ok); layout();
+  if (ok && stp === SC[cur].steps.length - 1 && !st.done.includes(cur)) { st.done.push(cur); save(); nav() }
+}
+
+// ---------- start a scene
+function start() {
+  if (!W?.near) return;
+  W.clear();
+  sc?.js?.();
+  for (const o of [...W.S.children]) if (o.userData.j) W.S.remove(o);
+  const S = SC[cur];
+  rel.l = rel.r = 0; tog.l = tog.r = 0; notch.l = notch.r = 0; paint();
+  W.user = { az: 0, el: 0, di: 1 };
+  W.view = cur === FLY ? views[vi][0] : 'behind';
+  W.smoke.visible = cur === FLY;
+  W.fit = cur === FLY ? 1.08 : .94;                                                // lessons show more to the sides on a narrow phone
+  want = null; gauges = []; dialKey = ''; said.clear(); track = []; slow = 0; swoop = 0;
+  $('tapes').replaceChildren(); $('alt').hidden = true;
+  U = { val: vals[cur]?.v ?? S.range?.[3], opt: vals[cur]?.o ?? 0, man: S.steps && turnOn() ? 1 : 0, spring: cur === FLY || matchMedia('(pointer:coarse)').matches,
+    step: stp, tries, dn: S.steps?.[stp].dn ?? 1, slow: S.steps?.[stp].slow,
+    set(l, r) { tog.l = l; tog.r = r; notch.l = Math.round(l * 4); notch.r = Math.round(r * 4); paint() },
+    done(ok, t) { if (U.over) return; U.over = 1; UI.sfx(ok ? 'done' : 'deny'); outcome(ok, t) },
+    zero() { tog.l = tog.r = 0; notch.l = notch.r = 0; paint() },
+    say(t, c = '') {
+      if (t + c === lastCap) return;
+      lastCap = t + c;
+      $('cap').className = c;
+      $('cap').replaceChildren(...(t ? [Object.assign(document.createElement('span'), { textContent: t })] : []));
+      if (c === 'bad' && !said.has(t)) { said.add(t); UI.sfx('deny') }
+    },
+    read(a) { want = a },
+    result };
+  lastCap = ''; $('cap').replaceChildren(); tm = 0;
+  $('tl').hidden = $('tr').hidden = !S.hand;
+  B.classList.toggle('hands', !!S.hand);
+  ctl();
+  const J0 = W.jumper.bind(W);
+  W.jumper = (...a) => { const j = J0(...a); j.g.userData.j = 1; return j };
+  sc = S.start(W, U);
+  delete W.jumper;
+  $('mapw').hidden = !sc.map;
+  if (sc.bare) { $('tl').hidden = $('tr').hidden = true; B.classList.remove('hands') }
+  man(); paint();
+}
+
+// ---------- fly it yourself: pre-flight card, flight, landing, debrief
+const views = [['behind', 'Behind'], ['wide', 'Wide'], ['first', 'Your eyes']];
+let vi = 0;
+function camera() {
+  vi = (vi + 1) % views.length;
+  if (W) W.view = views[vi][0];
+  $('cl').textContent = views[vi][1];
+  $('camb').setAttribute('aria-label', 'Camera: ' + views[vi][1] + '. Change');
+  UI.sfx('tick');
+  if (!side) UI.toast('Camera: ' + views[vi][1].toLowerCase(), { ms: 1200 });
+}
+const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const point = a => POINTS[Math.round(wrap(a) / (Math.PI / 4) + 8) % 8];
+const WINDS = [[2, 5], [7, 10], [12, 15]];                                         // knots, as the scene draws them
+const sock = d => `<svg viewBox="0 0 74 50" aria-hidden="true"><path d="M10 49V4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><g transform="rotate(${d} 11 9)">${[0, 1, 2, 3, 4].map(i => `<path d="M${12 + i * 11} ${3 + i}h10.5v${12.5 - i * 2}h-10.5z" fill="${i % 2 ? '#cfc4b8' : '#e2662a'}"/>`).join('')}</g></svg>`;
+
+// put the new flight on the screen without moving time
+function settle() {
+  sc.step(0, 0);
+  const m = sc.map();
+  W.setSun(m.wd + Math.PI + 1.35);                                                 // on final the sun stands to the right
+  track = [[m.f.x, m.f.z, m.f.h]]; trT = 0;
+  mapR = 300;
+  flush(1); mini(0);
+}
+const plate = (html, cls = '') => { const v = $('veil'); v.innerHTML = `<div class="pl ${cls}" role="dialog">${html}</div>`; v.hidden = false; layout(); return v.firstChild };
+const unplate = () => { $('veil').hidden = true; $('veil').replaceChildren(); layout() };
+let primary = () => {};
+
+function card() {
+  if (!W?.near) return;
+  clearTimeout(resT);
+  if (ph !== 'card') { U.again(); settle(); W.user = { az: -.9, el: .1, di: 1.15 } }
+  W.view = 'behind';
+  setPh('card');
+  const m = sc.map(), touch = matchMedia('(pointer:coarse)').matches;
+  const p = plate(`<h2>Fly it yourself</h2>
+    <div class="wk" role="group" aria-label="Wind">${SC[FLY].opt.map((o, i) => `<button data-w="${i}" aria-pressed="${(U.opt || 0) === i}">${sock([54, 30, 5][i])}${o}<small>${WINDS[i][0]} to ${WINDS[i][1]} kt</small></button>`).join('')}</div>
+    <div class="wx"><span class="num">${Math.round(m.ws / KT)}<small>kt</small></span><p>Wind from the ${point(m.wd + Math.PI)}.<br><b>Land facing ${point(m.wd + Math.PI)}.</b></p></div>
+    <dl class="ks">${touch ? '<dt>L or R</dt><dd>Pull one toggle to turn that way</dd><dt>L and R</dt><dd>Pull both to brake and flare</dd>'
+      : '<dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Turn. Or drag the L and R toggles</dd><dt><kbd>↓</kbd></dt><dd>Brake and flare. Or hold Shift while you drag</dd><dt><kbd>R</kbd><kbd>P</kbd><kbd>C</kbd></dt><dd>Start again, pause, camera</dd>'}
+      ${padOn ? '<dt>LT RT</dt><dd>The toggles. The sticks work too. A or Start begins, B pauses, Y changes the camera</dd>' : ''}</dl>
+    <p class="fine">You start at 1,000 ft. On the height dial, the sand arc is below 300 ft: be into the wind by then. Teaching estimate, not RA-1 data.${st.fly != null ? ` Best landing so far: ${st.fly} of 100.` : ''}</p>
+    <div class="ft"><button class="go" id="g0" data-sfx="">Start the flight</button></div>`, 'cd');
+  p.setAttribute('aria-label', 'Before the flight');
+  p.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+    const i = +b.dataset.w;
+    U.opt = i; (vals[FLY] ??= {}).o = i;
+    U.again(); settle(); setPh('card'); card();
+    $('veil').querySelector(`[data-w="${i}"]`)?.focus();
+  });
+  $('g0').onclick = begin;
+  primary = begin;
+  $('g0').focus({ preventScroll: true });
+}
+function begin() {
+  if (ph === 'fly') return;
+  unplate();
+  setPh('fly');
+  W.view = views[vi][0];
+  document.activeElement?.blur?.();
+  UI.sfx('open');
+  U.man = 1;
+  if (UI.still) W.user = { az: 0, el: 0, di: 1 }; else swoop = 1;
+}
+function again() {
+  if (!W?.near || cur !== FLY) return;
+  clearTimeout(resT);
+  if (dw === 'full') drawer('away');
+  U.again(); settle();
+  W.user = { az: .8, el: .12, di: 1.5 };
+  setPh('');
+  begin();
+}
+function pause() {
+  if (ph !== 'fly') return;
+  setPh('pause'); letGo(); air(0);
+  const p = plate('<h2>Paused</h2><div class="ft"><button class="go" id="p1">Resume</button><button id="p2" data-sfx="">Start again</button><button id="p3">Choose the wind</button><button id="p4" data-sfx="">All lessons</button></div>', 'pz');
+  p.setAttribute('aria-label', 'Paused');
+  $('p1').onclick = resume; $('p2').onclick = again; $('p3').onclick = card; $('p4').onclick = openSel;
+  primary = resume;
+  if (dw !== 'full') $('p1').focus({ preventScroll: true });
+}
+function resume() {
+  if (ph !== 'pause') return;
+  if (dw === 'full') drawer('away');
+  unplate(); setPh('fly'); UI.sfx('unlatch');
+  document.activeElement?.blur?.();
+  last = performance.now();
+}
+
+// the scene calls this with the score, or with null when a new flight begins
+let newBest = false;
+function result(o) {
+  clearTimeout(resT);
+  if (!o) { if (ph === 'land' || ph === 'debrief') { setPh('fly'); unplate() } return }
+  newBest = st.fly == null || o.s > st.fly;
+  if (newBest) st.fly = o.s;
+  save(); nav();
+  setPh('land');
+  if (W.view === 'first') { W.view = 'behind'; W.az = wrap(sc.f.hd + Math.PI) }
+  slow = UI.still ? 0 : 1.1;
+  resT = setTimeout(() => { if (cur === FLY) debrief(o) }, UI.still ? 900 : 2300);
+}
+// the flight seen from above, north up
+function plot() {
+  const m = sc.map(), T = [...track, [m.f.x, m.f.z, 0]];
+  const xs = T.map(p => p[0]).concat(0), zs = T.map(p => p[1]).concat(0), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const k = 142 / Math.max(x1 - x0, z1 - z0, 60), X = x => (100 + (x - (x0 + x1) / 2) * k).toFixed(1), Z = z => (115 + (z - (z0 + z1) / 2) * k).toFixed(1);
+  // where 500 and 300 ft were passed. The names stay apart
+  let py = -99;
+  const mark = [500, 300].map(ft => {
+    const p = T.find(p => p[2] / .3048 <= ft && p[2] > 0);
+    if (!p) return '';
+    let x = +X(p[0]), y = Math.max(50, +Z(p[1]) - 5), left = x > 138;
+    if (Math.abs(y - py) < 20) y = py + 21;
+    py = y;
+    return `<circle cx="${x}" cy="${Z(p[1])}" r="4.5" fill="#0b0809" stroke="#e6c48f" stroke-width="2.5"/><text x="${left ? x - 9 : x + 9}" y="${y}" text-anchor="${left ? 'end' : 'start'}">${ft} ft</text>`;
+  }).join('');
+  const wx = Math.sin(m.wd), wy = -Math.cos(m.wd);
+  return `<svg class="plot" viewBox="0 0 200 200" role="img" aria-label="Your path from above, north up"><g stroke="#86b9dc" stroke-width="4" fill="none" stroke-linecap="round" transform="translate(180 20) rotate(${(Math.atan2(wx, -wy) * 180 / Math.PI).toFixed(0)})"><path d="M0 12V-12M-7 -4L0 -12L7 -4"/></g><text x="160" y="26" text-anchor="end">Wind</text>
+    <circle cx="${X(0)}" cy="${Z(0)}" r="${Math.max(6, 25 * k).toFixed(1)}" fill="none" stroke="#f4ede3" stroke-dasharray="4 4"/><path d="M${X(0) - 7} ${Z(0)}h14M${X(0)} ${Z(0) - 7}v14" stroke="#ff7a35" stroke-width="5"/>
+    <polyline points="${T.map(p => X(p[0]) + ',' + Z(p[1])).join(' ')}" fill="none" stroke="#e6c48f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>${mark}
+    <circle cx="${X(m.f.x)}" cy="${Z(m.f.z)}" r="6" fill="#f4ede3" stroke="#0b0809" stroke-width="2"/></svg>`;
+}
+function debrief(o) {
+  setPh('debrief');
+  const words = ['Good', 'Could be better', 'Work on this'], SIGN = ['✓', '!', '✕'];
+  const p = plate(`<div class="top"><div><h2>Debrief</h2><div class="sc" aria-hidden="true">0</div><span class="of"><span class="sr">${o.s}</span> of 100${newBest ? '. <b>Your best so far</b>' : `. Best ${st.fly}`}</span></div>${plot()}</div>
+    <ul>${o.R.map(r => `<li class="k${r[0]} wait"><i aria-label="${words[r[0]]}">${SIGN[r[0]]}</i><span>${r[1]}</span><b class="num">${r[2]}<small> of ${r[3]}</small></b></li>`).join('')}</ul>
+    <div class="ft"><button class="go" id="r1" data-sfx="">Fly again</button><button id="r2">Change wind</button><button id="r3">Next: the run-in</button></div>
+    <p class="fine">Teaching estimate, not RA-1 data. The dashed circle is 25 m.</p>`, 'db');
+  p.setAttribute('aria-label', 'Debrief');
+  $('r1').onclick = again; $('r2').onclick = card; $('r3').onclick = () => show(RUN, 1);
+  primary = again;
+  $('r1').focus({ preventScroll: true });
+  // one reason after the other, the total counts along
+  const num = p.querySelector('.sc'), li = [...p.querySelectorAll('li')];
+  let sum = 0;
+  const line = i => {
+    if (!p.isConnected) return;
+    if (i >= li.length) { if (o.s >= 70) UI.sfx('done'); return }
+    sum += o.R[i][2];
+    li[i].classList.replace('wait', 'show');
+    UI.roll(num, sum, 260);
+    UI.sfx(['latch', 'tick', 'back'][o.R[i][0]]);
+    resT = setTimeout(line, 380, i + 1);
+  };
+  if (UI.still) { li.forEach(e => e.classList.remove('wait')); num.textContent = o.s; if (o.s >= 70) UI.sfx('done') } else resT = setTimeout(line, 260, 0);
+}
+
+// ---------- notes: pulled out or pushed away
+let side = innerWidth >= 760, dw = 'peek', sideOpen = true;
+const handleH = () => $('dh').offsetHeight;
+// inside the app on a phone, the round menu key stands a little over the bottom edge of this frame
+const lip = () => { try { return self !== top && document.documentElement.classList.contains('in') && parent.innerWidth < 900 ? 24 : 0 } catch { return 0 } };
+function layout() {
+  side = innerWidth >= 760;
+  const d = $('dr'), H = d.offsetHeight, wd = d.offsetWidth, full = dw === 'full', q = cur > FLY;
+  let seen = 0;
+  const lp = lip();
+  B.style.setProperty('--lip', lp + 'px');
+  if (side) {
+    d.style.setProperty('--x', full ? '0px' : wd + 40 + 'px');
+    B.style.setProperty('--dr', full && !q ? wd + 'px' : '0px');
+    B.style.setProperty('--db', '0px');
+  } else {
+    const c = $('ct');
+    seen = full ? H : dw === 'peek' ? Math.min(H, handleH() + (c.childElementCount ? c.offsetHeight + 4 : 6) + lp) : 0;
+    d.style.setProperty('--y', H - seen + (seen ? 0 : 20) + 'px');
+    B.style.setProperty('--db', seen + 'px');
+    B.style.setProperty('--dr', '0px');
+  }
+  d.classList.toggle('gone', side ? !full : !seen);
+  B.classList.toggle('up', !side && full);
+  $('nt').setAttribute('aria-expanded', full);
+  $('nt').hidden = q || side && full;                                              // the open panel has its own key
+  const b = $('dx');
+  b.setAttribute('aria-label', full ? 'Close the notes' : 'Open the notes');
+  b.querySelector('path').setAttribute('d', side ? 'M9 4l8 8-8 8' : full ? 'M4 8l8 8 8-8' : 'M4 16l8-8 8 8');
+  for (const e of $('db').children) e.inert = !full && e.id !== 'ct';
+  // keep the action in the free part of the picture
+  if (W) {
+    const P = W.pad, pl = $('veil').firstElementChild?.getBoundingClientRect(), it = !side && !full && !over() ? Math.max($('inst').offsetHeight, $('mapw').offsetHeight) : 0;
+    W.edge = SC[cur]?.hand && !sc?.bare && !over() ? 112 : 6;                                    // name tags stay clear of the toggles
+    P.r = side && full ? wd : 0;
+    P.l = !side ? 0 : pl && ph !== 'pause' ? pl.right : cur < FLY && $('inst').offsetWidth > 60 ? 110 : 0;
+    P.t = side ? 0 : 56 + it;
+    P.b = side ? 0 : pl && ph !== 'pause' ? pl.height + lp : (seen || lp) + 60;
+    if (UI.still || !tm) Object.assign(W.pa, P);
+  }
+  paint();
+}
+function drawer(to, quiet) {
+  if (to !== dw && !quiet) UI.sfx(to === 'full' ? 'move' : 'back');
+  dw = to;
+  if (cur < FLY && side) sideOpen = to === 'full';
+  layout();
+}
+function notes() {
+  if (dw === 'full') { drawer(cur === FLY ? 'away' : 'peek'); return }
+  if (ph === 'fly') pause();
+  drawer('full');
+}
+$('nt').onclick = $('dx').onclick = notes;
+{ // drag the panel by its head
+  const h = $('dh'), d = $('dr');
+  let p0 = null, base = 0, v = 0, at = 0, moved = 0;
+  h.onpointerdown = e => { if (e.target.closest('button') || e.button) return; p0 = side ? e.clientX : e.clientY; at = p0; moved = v = 0; base = side ? 0 : parseFloat(d.style.getPropertyValue('--y')) || 0; h.setPointerCapture(e.pointerId); d.classList.add('drag') };
+  h.onpointermove = e => {
+    if (p0 === null) return;
+    const p = side ? e.clientX : e.clientY;
+    v = v * .5 + (p - at) * .5; at = p; moved = Math.max(moved, Math.abs(p - p0));
+    if (side) d.style.setProperty('--x', Math.max(0, p - p0) + 'px'); else d.style.setProperty('--y', Math.max(0, base + p - p0) + 'px');
+  };
+  h.onpointerup = h.onpointercancel = e => {
+    if (p0 === null) return;
+    const by = at - p0;
+    p0 = null; d.classList.remove('drag');
+    if (moved < 6) { if (!side) notes(); return }
+    if (side) drawer(by > 90 || v > 6 ? 'peek' : 'full');
+    else if (dw === 'full') drawer(by > 60 || v > 5 ? (cur === FLY ? 'away' : 'peek') : 'full');
+    else drawer(by < -30 || v < -4 ? 'full' : 'peek');
+  };
+}
+new ResizeObserver(() => layout()).observe($('ct'));
+new ResizeObserver(() => layout()).observe($('inst'));
+addEventListener('resize', () => { const was = side; side = innerWidth >= 760; if (was !== side && cur < FLY) dw = side && sideOpen ? 'full' : 'peek'; layout() });
+document.fonts?.ready.then(() => layout());
+
+// ---------- show a lesson or the quiz
+let runIn = null;
+function show(i, f) {
+  clearTimeout(resT); letGo(); air(0);
+  cur = i; tm = 0; stp = demo = tries = 0;
+  if ($('sel').open) $('sel').close();
+  B.classList.toggle('quiz', i > FLY);              // the quiz and the run-in class fill the screen
+  B.classList.toggle('fly', i === FLY);
+  setPh(''); $('veil').hidden = true; $('veil').replaceChildren();
+  nav();
+  $('qz').hidden = i !== QZ; $('rn').hidden = i !== RUN;
+  $('slate')?.remove();
+  if (i === QZ) { layout(); return quiz(0, 0) }
+  if (i === RUN) { layout(); runIn ||= RunIn.mount($('rn').firstChild, { done() { if (!st.done.includes(RUN)) { st.done.push(RUN); save(); nav() } UI.toast('All nine solved. Lesson done.') }, next: ['Take the quiz', () => show(QZ, 1)] }); $('rn').scrollTop = 0; if (runIn.all && !isD(RUN)) { st.done.push(RUN); save(); nav() } return }
+  const l = L[i];
+  $('h').textContent = l[1];
+  $('tx').innerHTML = l[2].map(p => `<li>${p}</li>`).join('');
+  $('ft').innerHTML = SC[i].steps && W?.near ? '' : `${i ? '<button id="bk" data-sfx="back">Back</button>' : ''}<button id="nx" class="go" ${i < 8 && !st.done.includes(i) ? 'data-sfx="done"' : ''}>${i < 7 ? 'Done, next lesson' : i === 7 ? 'Done, now fly it' : 'Next: the run-in'}</button>`;
+  if ($('nx')) $('nx').onclick = () => { if (i < 8 && !st.done.includes(i)) st.done.push(i); save(); show(i + 1, 1) };
+  if ($('bk')) $('bk').onclick = () => show(i - 1, 1);
+  $('db').scrollTop = 0;
+  $('look').hidden = false;
+  dw = !W?.near && lost ? 'full' : i === FLY ? 'away' : side && sideOpen ? 'full' : 'peek';
+  start();
+  layout();
+  if (i === FLY && W?.near) card();
+  else if (W?.near) {
+    const s = document.createElement('div');
+    s.id = 'slate'; s.setAttribute('aria-hidden', 'true');
+    s.append(Object.assign(document.createElement('b'), { textContent: names[i] }), Object.assign(document.createElement('span'), { textContent: l[1] }));
+    $('hud').append(s); setTimeout(() => s.remove(), 2600);
+  }
+  if (f && i !== FLY) $('h').focus({ preventScroll: true });
+}
+
+// ---------- quiz: one question fills the screen
+let marks = [];
+function quiz(i, s) {
+  if (!i) marks = [];
+  const q = $('qz');
+  const strip = n => `<ol class="qs" aria-label="Questions">${Q.map((_, k) => `<li class="${k === n ? 'now' : marks[k] === undefined ? '' : marks[k] ? 'y' : 'n'}" aria-label="Question ${k + 1}${marks[k] === undefined ? '' : marks[k] ? ', right' : ', wrong'}">${marks[k] === undefined ? k + 1 : marks[k] ? '✓' : '✕'}</li>`).join('')}</ol>`;
+  q.scrollTop = 0;
+  if (i >= 10) {
+    if (st.best == null || s > st.best) st.best = s;
+    save(); nav();
+    const miss = Q.filter((_, k) => !marks[k]);
+    q.innerHTML = `<div class="qe">${strip(-1)}<div class="sc" role="status" aria-label="${s} of 10">${s}<small> of 10</small></div><div><p style="font-size:21px">${s === 10 ? 'All correct. Go over the drills with your instructor next.' : s >= 7 ? 'Good. Read again the lessons you missed.' : 'Go through the lessons again, then retry.'}</p>${miss.length ? `<ul class="ms" style="margin-top:20px">${miss.map(m => `<li><b>${m[0]}</b><span>${m[1][m[2]]}. ${m[3]}</span></li>`).join('')}</ul>` : ''}</div><div class="ft"><button class="go" id="ag">Take it again</button><button id="l0">Back to lesson 1</button></div></div>`;
+    UI.sfx(s >= 7 ? 'done' : 'ok');
+    $('ag').onclick = () => quiz(0, 0); $('l0').onclick = () => show(0, 1);
+    $('ag').focus({ preventScroll: true });
+    return;
+  }
+  const [t, o, a, e] = Q[i];
+  q.innerHTML = `<div>${strip(i)}<h2 class="q" tabindex="-1" id="qt"><span class="sr">Question ${i + 1} of 10. </span>${t}</h2><div class="as">${o.map((x, k) => `<button data-o="${k}" data-sfx=""><small>Answer ${'AB'[k]}</small><span>${x}</span></button>`).join('')}</div><div class="ex" role="status"><p class="note">Question ${i + 1} of 10</p></div></div>`;
+  if (!UI.still) q.querySelectorAll('.q,.as button').forEach((x, k) => x.animate([{ transform: `translateY(${k ? 24 : 12}px)` }, {}], { duration: 260, delay: k * 50, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' }));
+  $('qt').focus({ preventScroll: true });
+  q.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
+    const k = +b.dataset.o, ok = k === a;
+    marks[i] = ok;
+    UI.sfx(ok ? 'latch' : 'deny');
+    q.querySelectorAll('[data-o]').forEach((c, j) => {
+      c.disabled = true;
+      if (j === a) { c.classList.add('r'); c.firstChild.textContent = ok ? '✓ Correct, your answer' : '✓ The right answer' }
+    });
+    if (!ok) { b.classList.add('f'); b.firstChild.textContent = '✕ Your answer' }
+    if (!UI.still) UI.bump(b, ok ? 'hit' : 'nope');
+    q.querySelector('.qs').outerHTML = strip(-1);
+    const x = q.querySelector('.ex'), p = x.firstChild, n = document.createElement('button');
+    p.className = ''; p.innerHTML = `<b class="${ok ? 'go-t' : 'stop-t'}">${ok ? 'Correct.' : 'Not this one.'}</b> ${e}`;
+    n.className = 'go'; n.textContent = i < 9 ? 'Next question' : 'See my score';
+    n.onclick = () => quiz(i + 1, s + ok);
+    x.append(n); n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+// ---------- time
+let vis = true, slowF = 16, cnt = 0, airT = 0;
+new IntersectionObserver(e => vis = e[0].isIntersecting).observe($('cv'));
+const frame = (() => { try { return window.frameElement } catch { return null } })();
+const seen = () => !document.hidden && vis && (!frame || frame.getClientRects().length > 0 && getComputedStyle(frame).visibility !== 'hidden');
+// rushing air follows the airspeed. Silent when paused, hidden or in the quiz
+let airV = 0;
+function air(v) { if (v !== airV && navigator.userActivation?.hasBeenActive !== false) { airV = v; UI.wind(v) } }
+function wind() {
+  const f = W.lead, v = f?.v ?? 10, s = f?.s ?? 3.9;
+  air(+((cl((v - 2) / 12) * .5 + cl(s / 10) * .5) * (f?.land ? .12 : cur === FLY ? 1 : .4)).toFixed(2));
+}
+// stopped from outside: tab hidden, or another page of the app in front
+setInterval(() => { if (!seen()) { air(0); if (ph === 'fly') pause() } }, 300);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { air(0); if (ph === 'fly') pause() } });
+addEventListener('pagehide', () => air(0));
+
+function loop(n) {
+  requestAnimationFrame(loop);
+  const raw = n - last, dt = Math.min(.05, raw / 1000 || .016);
+  last = n;
+  gamepad();
+  if (!W?.near || !sc || cur > 8 || document.hidden || !vis) return;
+  if ($('sel').open) { air(0); return }
+  if (ph === 'card' || ph === 'pause') {                                           // time stands still, you can still look round
+    if (ph === 'card' && !UI.still) W.user.az += dt * .05;
+    if (!UI.still) { W.fxPads(dt) }
+    air(0); W.draw(); return;
+  }
+  if (swoop) {
+    swoop = Math.max(0, swoop - dt / 1.3);
+    const k = Math.exp(-dt * 4.2);
+    W.user.az *= k; W.user.el *= k; W.user.di = 1 + (W.user.di - 1) * k;
+  }
+  if ((ph === 'land' || ph === 'debrief') && !UI.still) { W.user.az += dt * (ph === 'land' ? .3 : .06); W.user.di += (.82 - W.user.di) * dt * .8 }
+  tick(dt);
+  if ((airT += dt) > .12) { airT = 0; wind() }
+  if (!W.low && raw < 400) {                                                       // too slow for this phone: lighter picture
+    slowF = slowF * .97 + raw * .03;
+    if (++cnt > 90 && slowF > 36 && !W.plain) { W.plain = 1; cnt = 0; slowF = 20 }                  // first without bounced light and soft background
+    else if (cnt > 90 && slowF > 45) { W.low = 1; W.pw = 0; W.R.shadowMap.enabled = false; W.S.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true }) }
+  }
+}
+function tick(dt) {
+  tm += dt;
+  hands(dt);
+  W.lead = null;
+  const m = Math.max(1, Math.ceil(dt / .02));
+  for (let i = 0; i < m; i++) sc.step(dt / m, tm - dt + dt * (i + 1) / m);
+  if (sc.map) {
+    const f = sc.f;
+    if (track.length && Math.hypot(f.x - track[track.length - 1][0], f.z - track[track.length - 1][1]) > 60) track = [];
+    if (!f.land && (trT += dt) > .4) { trT = 0; track.push([f.x, f.z, f.h]) }
+    mini(dt);
+  }
+  flush(dt);
+  if (slow > 0) slow -= dt;
+  W.fx(dt * (slow > 0 ? .4 : 1));                                                  // dust and canopy settle in slow motion at first
+  W.draw();
+}
+
+// ---------- keys on the screen
+$('nav').onclick = e => { const b = e.target.closest('[data-l]'); if (b) show(+b.dataset.l, 1) };
+$('ms').onclick = openSel; $('ms').dataset.sfx = '';
+$('sx').onclick = () => $('sel').close();
+$('sel').addEventListener('close', () => { if (!B.contains(document.activeElement) || document.activeElement === B) $('ms').focus({ preventScroll: true }) });
+$('pv').onclick = () => show(cur - 1); $('nv').onclick = () => show(cur + 1);
+$('pz').onclick = () => ph === 'pause' ? resume() : pause();
+$('camb').onclick = camera; $('camb').dataset.sfx = '';
+$('cl').textContent = views[0][1]; $('camb').setAttribute('aria-label', 'Camera: behind. Change');
+
+let lost = 0;
+show([0, 1, 2, 3, 4, 5, 6, 7].find(i => !st.done.includes(i)) ?? FLY);              // carry on where you stopped
+(async () => {
+  const say = t => { lost = 1; B.classList.add('no3d'); $('ld').querySelector('span').textContent = t; $('ld').querySelector('i').hidden = true; if (cur < 9) { dw = 'full'; layout() } };
+  if (!window.THREE) return say('The 3D library did not load. Check the internet connection, then reload. The lesson text and quiz still work.');
+  try { W = new World($('cv')); W.box = $('bx') }
+  catch (e) { console.error(e); W = null; return say('This browser cannot show 3D. The lesson text and quiz still work.') }
+  try {
+    await W.load(p => $('ld').querySelector('i b').style.width = p * 100 + '%');
+    if (cur < 9) show(cur);
+    if (cur < FLY) tick(.016);
+    $('ld').classList.add('up'); setTimeout(() => $('ld').hidden = true, UI.still ? 0 : 520);
+    requestAnimationFrame(loop);
+  } catch (e) { console.error(e); say('The 3D model did not load. Check the connection and reload. The lesson text and quiz still work.') }
+})();
+// for tests: __c.show(8), then __c.tick(dt) flies by hand
+window.__c = { tick(dt) { if (ph === 'card' || ph === 'pause') { unplate(); setPh('fly'); W.view = views[vi][0]; U.man = 1; W.user = { az: 0, el: 0, di: 1 } } tick(dt) }, show, get sc() { return sc }, get U() { return U }, get W() { return W }, get ph() { return ph }, tog, push };
+}</script></body></html>
