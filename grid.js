@@ -1,4 +1,4 @@
-// Scrop Drop: Indian map grid references. ESM = Everest series (Open Series before 2005), DSM = Defence Series (WGS-84).
+// Scorp Drop: Indian map grid references. ESM = Everest series (Open Series before 2005), DSM = Defence Series (WGS-84).
 // Load after ui.js. Everything is worked out on the phone. Nothing is sent anywhere.
 //
 // ESM: the published India zones (EPSG 24378 to 24383): Lambert cone, Everest ellipsoid, Kalianpur 1975 datum.

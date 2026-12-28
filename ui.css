@@ -1,4 +1,4 @@
-/* Scrop Drop design kit. Every page loads this first, then adds only what is its own.
+/* Scorp Drop design kit. Every page loads this first, then adds only what is its own.
    Night cabin: carbon ground, maroon for actions, bone numerals, sand for data.
    Green and red are the jump lights. Use them only for go and stop. */
 @import url("https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;500;600;700&family=Sofia+Sans+Extra+Condensed:wght@600;800&display=swap");
@@ -31,7 +31,7 @@ button,.btn{appearance:none;font:600 17px/1.2 var(--text);color:var(--ink);min-h
   transition:transform .09s,box-shadow .09s,background .16s,color .16s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 @media(hover:hover){button:hover:not(:disabled),.btn:hover{background:#3a3031}button.go:hover:not(:disabled),.btn.go:hover{background:var(--act2)}}
 button:active:not(:disabled),.btn:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009,0 0 0 #000}
-button.go,.btn.go{background:var(--act);color:#fff}
+button.go,.btn.go{background:linear-gradient(#a02445,var(--act) 60%);color:#fff}
 button.stop{background:var(--stopbg);color:#ffd9d4}
 button.bare{background:none;box-shadow:none;padding-inline:10px}button.bare:active{transform:none;background:var(--plate2)}
 button:disabled{color:#8b7f7a;background:var(--plate);box-shadow:none;cursor:default}
@@ -63,7 +63,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:36px;border-radius:3px;bor
 input[type=range]:focus{box-shadow:none}input[type=range]:focus-visible{outline:3px solid var(--sand);outline-offset:0}
 
 /* surfaces */
-.plate{background:var(--plate);border-radius:4px;box-shadow:inset 0 1px 0 #ffffff14;padding:16px 18px}
+.plate{background:linear-gradient(#2a2223,var(--plate) 70px);border-radius:4px;box-shadow:inset 0 1px 0 #ffffff14;padding:16px 18px}
 .ticks{height:10px;border:0;margin:0;background:repeating-linear-gradient(90deg,var(--edge) 0 1px,transparent 1px 50px) 0 0/100% 10px no-repeat,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10px) 0 0/100% 5px no-repeat}
 .lamp{display:inline-block;width:14px;height:14px;border-radius:50%;background:#3a3031;box-shadow:inset 0 1px 3px #000;flex:none}
 .lamp.g{background:var(--go);box-shadow:0 0 14px #5bcb8890}.lamp.r{background:var(--stop);box-shadow:0 0 14px #ff625790}.lamp.y{background:var(--wait);box-shadow:0 0 14px #f2b84b80}
@@ -79,7 +79,7 @@ details>summary::before{content:"";width:9px;height:9px;border:solid var(--sand)
 #toasts>div{pointer-events:auto;background:var(--ink);color:var(--dark);font-weight:600;border-radius:3px;padding:8px 8px 8px 16px;min-height:52px;display:flex;align-items:center;gap:12px;max-width:560px;box-shadow:0 12px 34px #000c;animation:rise .34s var(--out)}
 #toasts>div.bad{background:var(--stopbg);color:#ffe3df}#toasts>div>span{padding-right:8px}#toasts button{min-height:44px;padding:6px 14px;flex:none}#toasts .off{opacity:0;transform:translateY(10px);transition:.2s}
 dialog.sheet{border:0;padding:0;color:var(--ink);background:var(--deck);width:min(640px,100%);max-width:none;max-height:min(88dvh,820px);margin:auto auto 0;border-radius:8px 8px 0 0;box-shadow:0 -1px 0 #ffffff26,0 -20px 60px #000;overflow:auto;overscroll-behavior:contain}
-dialog.sheet[open]{animation:rise .36s var(--out)}dialog.sheet::backdrop{background:#050304c9}
+dialog.sheet[open]{animation:rise .36s var(--out)}dialog.sheet::backdrop{background:#050304b0;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
 dialog.sheet>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--deck);padding:14px 14px 10px 20px}dialog.sheet>div{padding:4px 20px calc(24px + env(safe-area-inset-bottom,0px))}
 @media(min-width:760px){dialog.sheet{margin:auto;border-radius:6px}}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}}

@@ -1,4 +1,4 @@
-// Scrop Drop: the drop zones the user has marked. Kept on this device only (localStorage 'scrop-dz'), never sent.
+// Scorp Drop: the drop zones the user has marked. Kept on this device only (localStorage 'scrop-dz'), never sent.
 // One zone: {id, n: name, p: [[lat, lon], ...] corners, c: [lat, lon] impact point, t: saved at}
 window.Zones = (() => {
   const KEY = 'scrop-dz', R = Math.PI / 180, ok = z => z && Array.isArray(z.p) && z.p.length > 2 && Array.isArray(z.c);

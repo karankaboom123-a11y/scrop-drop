@@ -67,7 +67,8 @@ window.Craft = (() => {
   // uRig: head, then upper arm, forearm and hand, left and right
   const RIG = `uniform vec4 uLive,uBody;uniform mat4 uRig[7];attribute vec3 aRig;
     mat4 rig(){ float a=aRig.x,f=aRig.y,h=aRig.z; if(a<.5)return mat4(1.); if(a<1.5)return mat4(1.)*(1.-f)+uRig[0]*f;
-      if(a<2.5)return uRig[1]*(1.-f)+uRig[2]*(f-h)+uRig[3]*h; return uRig[4]*(1.-f)+uRig[5]*(f-h)+uRig[6]*h; }`;
+      float s=(a<2.5?a-2.:a-3.)*2.5;   // what is left with the trunk, so the sleeve stays sewn on
+       if(a<2.5)return mat4(1.)*s+(uRig[1]*(1.-f)+uRig[2]*(f-h)+uRig[3]*h)*(1.-s); return mat4(1.)*s+(uRig[4]*(1.-f)+uRig[5]*(f-h)+uRig[6]*h)*(1.-s); }`;
   const LIVE = `{ if(aRig.x>.5)transformed=(rig()*vec4(transformed,1.)).xyz; vec3 q=transformed; float k=smoothstep(3.4,5.,length(vec2(q.y-.6,q.z))),t=uLive.x,e=uLive.y*k;
     float tail=1.-smoothstep(-1.9,.6,q.x),r=sin(q.z*2.6+q.x*1.7-t*6.5)*.6+sin(q.z*5.3-q.x*3.1-t*11.)*.4;
     transformed.y+=e*r*(.35+tail)-uBody.z*k*abs(q.z)*.22;
@@ -79,14 +80,21 @@ window.Craft = (() => {
     transformed.y-=uBody.x*smoothstep(-1.42,-.72,q.y); transformed.x+=uBody.x*.75*exp(-pow((q.y+1.02)/.24,2.)); }`;
   const RIPPLE = `{ float k=smoothstep(3.4,5.,length(vec2(position.y-.6,position.z)))*uLive.y,t=uLive.x;
     float a=cos(position.z*2.6+position.x*1.7-t*6.5)*.6,b=cos(position.z*5.3-position.x*3.1-t*11.)*.4; objectNormal-=k*3.2*vec3(1.7*a-3.1*b,0.,2.6*a+5.3*b); if(aRig.x>.5)objectNormal=mat3(rig())*objectNormal; }`;
-  const still = () => ({ uLive: { value: new T.Vector4(0, 0, 0, 0) }, uBody: { value: new T.Vector4(0, 0, 0, 0) }, uRig: { value: Array.from({ length: 7 }, () => new T.Matrix4) } });
-  const alive = (m, u) => chain(m, 'alive', s => { Object.assign(s.uniforms, u); s.vertexShader = put(put(put(s.vertexShader, 'common', RIG), 'beginnormal_vertex', RIPPLE), 'morphtarget_vertex', LIVE) });
+  const still = () => ({ uLive: { value: new T.Vector4(0, 0, 0, 0) }, uBody: { value: new T.Vector4(0, 0, 0, 0) }, uRig: { value: Array.from({ length: 7 }, () => new T.Matrix4) }, ...window.Cloth?.uniforms() });
+  const alive = (m, u) => chain(m, 'alive', s => {
+    Object.assign(s.uniforms, u); const N = window.Cloth && u.uNet ? window.Cloth : null;      // the cloth net (cloth.js) comes last, on top of everything else
+    s.vertexShader = put(put(put(s.vertexShader, 'common', RIG + (N ? '\n' + N.HEAD : '')), 'beginnormal_vertex', RIPPLE), 'morphtarget_vertex', (N ? 'netP=transformed;\n' : '') + LIVE);
+    if (N) s.vertexShader = put(put(s.vertexShader, 'skinnormal_vertex', N.NORMAL), 'skinning_vertex', N.MOVE);
+  });
+  // the net for one jumper model, or null when this device cannot do it. geos: its cloth, u: the values of its materials
+  const wing = (R, geos, u) => window.Cloth && u.uNet && window.Cloth.can(R) ? new window.Cloth.Wing(geos, u) : null;
 
   // Find the head and the arms in the detailed model (ra1.json) by looking at its loose pieces, and mark them for the joints.
   // z is the side: right is +. The orange toggle rings and the lines keep their own shapes from the file.
   function joints(parts) {
     const st = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x) };
     for (const { G, tag } of parts) {
+      if (G.attributes.aRig) continue;                                                      // the sculpted jumper brings its own joints
       const p = G.attributes.position, n = p.count, rig = new Float32Array(n * 3);
       G.setAttribute('aRig', new T.BufferAttribute(rig, 3));
       if (tag !== 'st' && tag !== 'mv') continue;
@@ -144,9 +152,9 @@ window.Craft = (() => {
   const WEAR = { cloth: [.16, .05, .10, 0], cordura: [.34, .22, .14, 0], metal: [.42, .10, .42, 0], panel: [.30, .10, .22, .55], soil: [.30, .12, .1, 0] };
   function detail(m, kind, o = {}) {
     const d = DET[kind], k = o.wear ?? 1, u = { uDt: { value: map(kind) }, uDw: { value: map('cloud') }, uDk: { value: V(1 / (o.size || d[0]), o.depth ?? d[1], o.rough ?? d[2]) }, uWr: { value: new T.Vector4(...WEAR[kind].map(v => v * k)) } };
-    return chain(m, 'detail', s => {
+    return chain(m, 'detail' + (o.rest ? 'R' : ''), s => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = put(put(s.vertexShader, 'common', 'varying vec3 vCp,vCn;'), 'begin_vertex', 'vCp=position;vCn=normal;');
+      s.vertexShader = put(put(s.vertexShader, 'common', (o.rest ? REST : '') + 'varying vec3 vCp,vCn;'), 'begin_vertex', o.rest ? 'vCp=rest;vCn=restN;' : 'vCp=position;vCn=normal;');
       s.fragmentShader = put(put(s.fragmentShader, 'common', 'varying vec3 vCp,vCn;uniform sampler2D uDt,uDw;uniform vec3 uDk;uniform vec4 uWr;uniform mat3 normalMatrix;'), 'normal_fragment_maps', `{
         vec3 w=pow(abs(normalize(vCn)),vec3(4.));w/=w.x+w.y+w.z;
         vec4 X=texture2D(uDt,vCp.zy*uDk.x),Y=texture2D(uDt,vCp.xz*uDk.x),Z=texture2D(uDt,vCp.xy*uDk.x);
@@ -159,6 +167,18 @@ window.Craft = (() => {
         if(uWr.w>0.){float s=texture2D(uDw,vec2((vCp.y+vCp.x)*.55,vCp.z*.035)).g;dirt=max(dirt*.7,smoothstep(.42,.75,s)*uWr.w*1.6);}
         diffuseColor.rgb*=1.+uWr.x*(.35-dirt);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.27,.19)*(.35+dot(diffuseColor.rgb,vec3(.8))),dust*uWr.y);
         roughnessFactor=clamp(roughnessFactor+uWr.z*(dirt-.3)+dust*uWr.y,.06,1.); }`);
+    });
+  }
+  // a picture laid on from three sides, so a sculpted shape needs no unwrapping. size: meters for one repeat.
+  // rest: the shape bends, so go by where each point was before (attributes rest and restN), or the pattern would swim
+  const REST = '\n#ifndef REST_AT\n#define REST_AT\nattribute vec3 rest,restN;\n#endif\n';
+  function wrap(m, tex, size, rest) {
+    const u = { uWt: { value: tex }, uWs: { value: 1 / size } };
+    return chain(m, 'wrap' + (rest ? 'R' : ''), s => {
+      Object.assign(s.uniforms, u);
+      s.vertexShader = put(put(s.vertexShader, 'common', (rest ? REST : '') + 'varying vec3 vWp,vWn;'), 'begin_vertex', rest ? 'vWp=rest;vWn=restN;' : 'vWp=position;vWn=normal;');
+      s.fragmentShader = put(put(s.fragmentShader, 'common', 'varying vec3 vWp,vWn;uniform sampler2D uWt;uniform float uWs;'), 'map_fragment', `{ vec3 w=pow(abs(normalize(vWn)),vec3(6.));w/=w.x+w.y+w.z;
+        diffuseColor.rgb*=pow(texture2D(uWt,vWp.zy*uWs).rgb*w.x+texture2D(uWt,vWp.xz*uWs+.31).rgb*w.y+texture2D(uWt,vWp.xy*uWs+.57).rgb*w.z,vec3(2.2)); }`);
     });
   }
   // the large shadow map is light number 1. It gives no light of its own, it only takes the sun away.
@@ -345,5 +365,5 @@ window.Craft = (() => {
     };
   }
 
-  return { alive, still, joints, reach, map, bevel, rod, detail, earth, shade, leaf, grass, broadleaf, conifer, rock, tuft, many, ridge, plane, house, field, loft, join, noise, dice };
+  return { alive, wing, still, joints, reach, map, bevel, rod, detail, wrap, earth, shade, leaf, grass, broadleaf, conifer, rock, tuft, many, ridge, plane, house, field, loft, join, noise, dice };
 })();

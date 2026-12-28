@@ -1,7 +1,9 @@
 // Keeps the app usable without internet after the first visit. Map tiles and winds always come fresh.
 // Change V with every release, or phones may keep old files.
-const V = 'sd14';
-const P = ['./', 'index.html', 'ui.css', 'ui.js', 'maps.js', 'grid.js', 'zones.js', 'menu3d.js', 'film.js', 'craft.js', 'runin.js', 'logger.html', 'harp.html', 'webphone.js', 'sticks.html', 'plan.html', 'checks.html', 'kit.html', 'ra1.html', 'class/index.html', 'class/sim.js', 'class/world.js', 'class/scenes.js', 'manifest.json', 'icon.png', 'logo.svg', 'poster.jpg', 'map/index.json', 'map/world.json',
+const V = 'sd15';
+const P = ['./', 'index.html', 'ui.css', 'ui.js', 'maps.js', 'grid.js', 'zones.js', 'menu3d.js', 'film.js', 'cloth.js', 'craft.js', 'colors.js', 'runin.js', 'logger.html', 'harp.html', 'webphone.js', 'sticks.html', 'plan.html', 'checks.html', 'kit.html', 'ra1.html', 'class/index.html', 'class/sim.js', 'class/world.js', 'class/scenes.js', 'manifest.json', 'icon.png', 'logo.svg', 'poster.jpg', 'map/index.json', 'map/world.json',
+  'jumper.json', 'ra1-folds.jpg', 'sky-high.jpg', 'sky-low.jpg', 'kit-items.png', 'film-poster.jpg', 'film-chapters.jpg',
+  ...['plan', 'harp', 'sticks', 'route', 'kit', 'checklist', 'ra1', 'class', 'training'].map(f => 'pic-' + f + '.jpg'),
   ...['ra1.json', 'ra1-far.json', 'h.json', 't0.jpg', 't1.jpg', 't2.jpg', 't3.jpg', 't5.jpg', 'near.jpg', 'land.jpg', 'cl0.png', 'cl3.png'].map(f => 'class/a/' + f)];
 const LIB = ['https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'];
 // fixed files from other sites: the 3D library (pinned version) and the fonts

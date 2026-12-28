@@ -23,6 +23,19 @@ html,body{height:100%;overflow:hidden}
 /* one line of advice under the screen keys */
 #mt{position:absolute;z-index:4;left:calc(var(--tw) + 40px);right:66px;top:calc(var(--th) + 2px);margin:0 auto;width:fit-content;max-width:420px;padding:8px 12px;font-size:16px;line-height:1.35;background:#120e0f;border-radius:3px;transition:opacity .3s,transform .3s var(--out);pointer-events:none}
 #mt.off{opacity:0;transform:translateY(-8px)}
+/* live location: the strip and the dot */
+#lv{position:absolute;z-index:4;left:calc(var(--tw) + 40px);right:72px;top:calc(var(--th) + 1px);margin:0;width:fit-content;max-width:min(300px,calc(100% - var(--tw) - 112px));min-height:50px;padding:6px 13px 6px 11px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 9px;justify-content:start;justify-items:start;text-align:start;background:#120e0ff2;box-shadow:inset 0 1px 0 #ffffff1c,0 3px 0 #000,0 0 0 1px #000;transition:opacity .2s}
+#lv i{width:11px;height:11px;border-radius:50%;background:var(--sky);align-self:center;box-shadow:0 0 12px #86b9dc}
+#lv.wait i{animation:lvb 1s infinite alternate}#lv.eg i,#lv.bad i{background:var(--wait);box-shadow:0 0 12px #f2b84b90}@keyframes lvb{to{opacity:.25}}
+#lv b{font:800 21px/1.05 var(--disp);white-space:nowrap}#lv span{grid-column:2;font-size:14px;line-height:1.2;color:var(--soft);font-weight:500}
+#lv:not([hidden])~#mt{top:calc(var(--th) + 60px)}
+#me{position:absolute;z-index:2;left:0;top:0;width:0;height:0;pointer-events:none}
+#me i{position:absolute;border-radius:50%;translate:-50% -50%}
+#me .ac{background:#86b9dc26;box-shadow:inset 0 0 0 1.500px #86b9dca0}
+#me .pu{width:24px;height:24px;background:#86b9dc;animation:mep 2.200s infinite var(--out)}@keyframes mep{from{transform:scale(.8);opacity:.65}to{transform:scale(3.200);opacity:0}}
+#me .do{width:20px;height:20px;background:var(--sky);box-shadow:0 0 0 3.500px #fff,0 3px 10px 3px #000a}
+#me svg{position:absolute;left:-34px;top:-34px;width:68px;height:68px}
+#loc[aria-pressed=true] svg{color:#1b5c86}
 
 /* height tape: wind at every level, and a pointer for the way down */
 #frame{--tw:84px}
@@ -84,7 +97,7 @@ html,body{height:100%;overflow:hidden}
 /* add a map picture */
 #cb{position:absolute;z-index:9;left:8px;right:8px;bottom:8px;max-width:520px;margin-inline:auto;background:var(--deck);border-radius:4px;box-shadow:0 0 0 1px #000,0 14px 40px #000;padding:14px 16px;display:grid;gap:10px}
 #frame.cal :is(#top,#col,#keys,#tools,#drawer,#leg,#flag,#we){visibility:hidden}
-#frame.cal :is(#mfx,#mt){visibility:hidden}
+#frame.cal :is(#mfx,#mt,#lv,#me){visibility:hidden}
 #cb .n{font:800 28px/1 var(--disp)}
 .zl{display:grid;gap:10px}.zl button{width:100%}.zl .z{display:grid;justify-content:stretch;text-align:start;gap:3px;min-height:68px;padding:11px 16px}.zl .z b{font:800 26px/1.05 var(--disp)}.zl .z span{font-weight:400;font-size:16px;line-height:1.35;color:var(--soft)}
 .zf{display:grid;gap:12px}.zf label{display:grid;gap:5px;color:var(--soft);font-size:16px}.zf input{width:100%;min-height:50px}.zf .co{font:800 30px/1.1 var(--disp);user-select:text;-webkit-user-select:text}.zf .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.zf .wide{width:100%}.zf .w{color:#ffe2ab;font-size:16px;line-height:1.4}
@@ -161,7 +174,7 @@ html,body{height:100%;overflow:hidden}
 /* controls open: the map keeps only the plan, the verdict its short form */
 #frame:not(.peek) #vds span{display:none}
 #frame:not(.peek) #vds{min-height:0}
-#frame:not(.peek) :is(#col,#keys,#tools,#leg,#flag,#we,#mt){opacity:0;visibility:hidden}
+#frame:not(.peek) :is(#col,#keys,#tools,#leg,#flag,#we,#mt,#lv){opacity:0;visibility:hidden}
 
 /* ---- the four paper-method screens ---- */
 #desk{position:absolute;inset:0;z-index:5;overflow:auto;overscroll-behavior:contain;background:var(--bg);padding:calc(var(--th) + 10px) 0 30px;animation:desk .26s var(--out)}
@@ -304,6 +317,8 @@ code{font:600 16px/1.4 var(--text);background:#000;padding:2px 7px;border-radius
   <section id="stage" data-view="map" aria-label="Drop map">
     <canvas id="mbase" aria-hidden="true"></canvas><canvas id="mfx" aria-hidden="true"></canvas>
     <canvas id="mcv" role="img" tabindex="0" aria-label="Map with the exit point, the DZ, the area you can exit from and the area you can reach. Arrow keys move the exit or the DZ, whichever is selected. Plus and minus zoom. Comma and full stop turn the run-in."></canvas>
+    <div id="me" hidden aria-hidden="true"><i class="ac"></i><i class="pu"></i><svg viewBox="-34 -34 68 68"><path d="M-13 -13L0 -33L13 -13A18.500 18.500 0 0 0 -13 -13Z" fill="#86b9dc" stroke="#0e0b0c" stroke-width="1.500"/></svg><i class="do"></i></div>
+    <button id="lv" hidden><i></i><b></b><span></span></button>
     <p id="mt" class="off" role="status"></p>
     <div id="col">
       <div id="tape" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height on the way down, with the wind at each level. Enter opens the wind at this height"><div id="bug"><i></i></div><svg id="tsv" aria-hidden="true"></svg></div>
@@ -312,7 +327,7 @@ code{font:600 16px/1.4 var(--text);background:#000;padding:2px 7px;border-radius
     <div id="flag" hidden></div>
     <div id="keys">
       <button class="icon" id="sk" aria-label="Find a place" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><small>Find</small></button>
-      <button class="icon" id="loc" aria-label="Use my location"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg><small>Me</small></button>
+      <button class="icon" id="loc" aria-label="My live location" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg><small>Me</small></button>
       <button class="icon" id="dzk" aria-label="Drop zones"><svg viewBox="0 0 24 24"><path d="M4 8l9-4 7 6-4 10-11-2z"/><path d="M9 11l6 4M15 11l-6 4"/></svg><small>Zones</small></button>
       <button class="icon" id="gm" aria-label="Open in Google Maps, Apple Maps or Google Earth"><svg viewBox="0 0 24 24"><path d="M12 21.500C8 16.500 5.500 13.500 5.500 9.500a6.500 6.500 0 0 1 13 0C18.500 13.500 16 16.500 12 21.500Z"/><circle cx="12" cy="9.500" r="2.200"/></svg><small>Open in</small></button>
       <button class="icon" id="ml" aria-label="Map type"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM4 12.500l8 4.500 8-4.500M4 16.500l8 4.500 8-4.500"/></svg><small>Map</small></button>
@@ -806,8 +821,9 @@ function insets(){
  const w=cv().clientWidth,h=cv().clientHeight,peek=frame.classList.contains('peek'),th=parseFloat(frame.style.getPropertyValue('--th'))||66;
  const wind=WE.i>=0;if(wide.matches)return{l:wind&&w>720?430:158,r:$('keys').offsetWidth+22,t:th+6,b:78,w,h};
  const dh=D.h-Math.max(D.snap.half,D.y);return peek?{l:96,r:$('keys').offsetWidth>60?76:52,t:th,b:dh+(wind?218:70),w,h}:{l:12,r:12,t:th+4,b:dh+10,w,h}}
+// no exit height yet: only the ground round the DZ
 function fitTo(){
- if(!cv().clientWidth||!Q||!M.rel)return null;const I=insets(),B=[[Q.lar,Q.rad],[Q.a.c,Q.rad],[M.dz,200],[M.rel,200],[Q.b.ex,200]];let b=[1e9,1e9,-1e9,-1e9];
+ if(!cv().clientWidth)return null;const I=insets(),B=Q&&M.rel?[[Q.lar,Q.rad],[Q.a.c,Q.rad],[M.dz,200],[M.rel,200],[Q.b.ex,200]]:[[M.dz,2500]];let b=[1e9,1e9,-1e9,-1e9];
  for(const[p,r]of B)b=[Math.min(b[0],p[0]-r),Math.min(b[1],p[1]-r),Math.max(b[2],p[0]+r),Math.max(b[3],p[1]+r)];
  const k=Math.max(3e-5,Math.min((I.w-I.l-I.r-16)/(b[2]-b[0]),(I.h-I.t-I.b-48)/(b[3]-b[1])));
  return{x:(b[0]+b[2])/2-(I.l-I.r)/2/k,y:(b[1]+b[3])/2+(I.t-I.b)/2/k,k,auto:1}}
@@ -881,7 +897,7 @@ let drag=null,RR=58;
 function plan(){
  const s=sheetOf($('mcv'));if(!s)return;const[g,w,h]=s;g.clearRect(0,0,w,h);tape();fxGo();
  if(cal){const[ox,oy,k]=cal.t||[0,0,1];cal.p.forEach((p,i)=>mark(g,[ox+p[0]*k,oy+p[1]*k],i?'2':'DZ',1));return}
- if(!V||!Q)return;zoneDraw(g);if(mk)return;RR=Math.max(40,Math.min(58,Q.rad*V.k*.5));
+ if(!V)return;zoneDraw(g);if(mk)return;if(!Q){meDot();return mark(g,px(M.dz),'DZ',M.tool==='dz')}RR=Math.max(40,Math.min(58,Q.rad*V.k*.5));
  const line=(a,s,lw,d)=>{g.beginPath();a.forEach((p,i)=>{const q=px(p);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});g.setLineDash(d||[]);g.strokeStyle=s;g.lineWidth=lw;g.lineJoin=g.lineCap='round';g.stroke();g.setLineDash([]);g.lineCap='butt'};
  const circ=(p,r,f,s,d,lw=2.500)=>{const q=px(p);g.beginPath();g.arc(q[0],q[1],Math.max(1,r*V.k),0,7);if(f){g.fillStyle=f;g.fill()}g.setLineDash([]);g.lineWidth=lw+3;g.strokeStyle='#0e0b0c80';g.stroke();g.setLineDash(d||[]);g.lineWidth=lw;g.strokeStyle=s;g.stroke();g.setLineDash([]);return q};
  const j=spot(),moving=scr!==null&&j;
@@ -899,7 +915,7 @@ function plan(){
  // the stick on the ground track, one dot for each jumper when there is room
  const u=Plan.dir(Q.o.run),R1=px(M.rel);if(Q.o.n>1){line([Q.a.ex,Q.b.ex],C.dark,8);line([Q.a.ex,Q.b.ex],C.ink,3);if(Q.gap*V.k>7)for(let k=1;k<Q.o.n;k++){const e=px(Plan.add(M.rel,u,Q.gap*k));g.beginPath();g.arc(e[0],e[1],3.500,0,7);g.fillStyle=C.ink;g.fill();g.lineWidth=1.500;g.strokeStyle=C.dark;g.stroke()}}
  if(R&&!R.bad.length){const m=px(Plan.add(M.dz,[R.E.x,R.E.y]));g.save();g.translate(m[0],m[1]);g.rotate(Math.PI/4);g.fillStyle=C.dark;g.strokeStyle=C.soft;g.lineWidth=2.500;g.fillRect(-6,-6,12,12);g.strokeRect(-6,-6,12,12);g.restore();const lf=R1[0]>m[0]+4&&m[0]>(wide.matches?230:190);if(Math.hypot(R1[0]-m[0],R1[1]-m[1])>78)txt(g,'Manual HARP',m[0]+(lf?-13:13),m[1]+5,15,lf?'right':'left',C.soft)}
- if(ME&&M.o){const q=px(xy(...ME));g.beginPath();g.arc(q[0],q[1],17,0,7);g.fillStyle='#86b9dc40';g.fill();g.beginPath();g.arc(q[0],q[1],7.500,0,7);g.fillStyle=C.sky;g.fill();g.lineWidth=2.500;g.strokeStyle=C.ink;g.stroke();if(Math.hypot(q[0]-px(M.dz)[0],q[1]-px(M.dz)[1])>30)txt(g,'Me',q[0],q[1]+34,16,'center',C.sky)}
+ meDot();
  ring(g,R1,u);mark(g,px(M.dz),'DZ',M.tool==='dz');ship(g,R1);
  if(moving)jumper(g,px(j.p),j);
  if(drag&&(drag.m==='rel'||drag.m==='dz')&&drag.mv>4){const p=drag.m==='rel'?R1:px(M.dz),f=Plan.add(M.rel,M.dz,-1),t=drag.m==='rel'?`${km1(Plan.len(f))} at ${dg(Plan.az(f))} from the DZ`:`Exit is ${km1(Plan.len(f))} at ${dg(Plan.az(f))}`;txt(g,t,Math.max(110,Math.min(w-110,p[0])),Math.max(90,p[1]-RR-26),21,'center',C.ink,1)}
@@ -942,7 +958,7 @@ function spot(){
 // ---- height tape
 const T={key:'',top:36,bot:18,ex:0,h:0,L:[]},ty=a=>T.top+(1-a/T.ex)*(T.h-T.top-T.bot),ta=y=>Math.max(0,Math.min(T.ex,(1-(y-T.top)/(T.h-T.top-T.bot))*T.ex));
 function tape(){
- const el=$('tape'),w=el.clientWidth,h=el.clientHeight;if(!w||h<60||!Q)return;
+ const el=$('tape'),w=el.clientWidth,h=el.clientHeight;$('bug').style.visibility=Q?'':'hidden';if(!Q&&T.key){T.key='';$('tsv').innerHTML=''}if(!w||h<60||!Q)return;
  const ex=Q.o.exit/FT,op=Q.o.open/FT,L=S.winds.map((r,i)=>({i,a:num(r.a),v:num(r.v),d:num(r.d)})).filter(r=>r.a>0&&r.a<=ex+1&&r.v!==null&&r.d!==null).sort((a,b)=>b.a-a.a),key=[w,h,ex,op,WE.i,L.map(r=>r.i+','+r.a+','+r.v+','+r.d).join(';')].join('|');
  T.ex=ex;T.h=h;T.L=L;
  if(key!==T.key){T.key=key;
@@ -956,7 +972,7 @@ function tape(){
 }
 function bug(){
  if(!Q)return;const a=scr??T.ex,j=spot();$('bug').style.transform=`translateY(${ty(a)}px)`;const el=$('tape');el.setAttribute('aria-valuemin',0);el.setAttribute('aria-valuemax',Math.round(T.ex));el.setAttribute('aria-valuenow',Math.round(a));el.setAttribute('aria-valuetext',`${nf(a)} feet, ${j.say}, wind ${j.w.v} knots from ${dg(j.w.d)}`);
- const f=$('flag');if(!wide.matches&&(scr!==null||$('fig').classList.contains('way')))figs(1);f.hidden=scr===null||WE.i>=0;if(f.hidden)return;
+ const f=$('flag');if(!wide.matches&&(scr!==null||$('fig').classList.contains('way')))figs(1);f.hidden=scr===null||WE.i>=0;liveUI();if(f.hidden)return;
  f.innerHTML=!wide.matches?`<b>${nf(Math.round(a/50)*50)} <small>ft</small></b>`:`<b>${nf(Math.round(a/50)*50)} <small>ft</small></b><span>${j.say}</span><span>${mmss(j.t)} after exit</span><span>${j.far<5?'At the DZ':km1(j.far)+' from the DZ'}</span><span class="air">Wind ${j.w.v} kt from ${dg(j.w.d)}</span><span class="note">First jumper, estimate</span>`;
  const st=$('col').offsetTop,y=Math.max(st,Math.min(st+$('col').offsetHeight-f.offsetHeight,st+ty(a)-26));f.style.transform=`translateY(${y}px)`;
 }
@@ -1012,9 +1028,10 @@ function lays(){const n={sat:'Satellite, clear sky',day:'Satellite, yesterday',s
 function tool(){document.querySelectorAll('[data-tl]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tl===M.tool))}
 let mtT=0;
 function mt(t){const e=$('mt');e.textContent=t;e.classList.remove('off');clearTimeout(mtT);mtT=setTimeout(()=>e.classList.add('off'),Math.max(5000,t.length*95))}
-function put(p,live){if(M.tool==='dz'){M.dz=p;if(M.o&&!live){const a=ll(p);$('la').value=a[0].toFixed(4);$('lo').value=a[1].toFixed(4);mt('DZ moved. Get the winds again if it moved far.')}}else M.rel=p;up(0,live)}
+function put(p,live){if(M.tool==='dz'&&!live&&M.o&&Plan.len(Plan.add(p,M.dz,-1))>20000){const a=ll(p);$('la').value=a[0].toFixed(4);$('lo').value=a[1].toFixed(4);here(a[0],a[1]);mt('DZ moved, and the exit with it. Get the winds for this place.');return}
+ if(M.tool==='dz'){M.dz=p;if(M.o&&!live){M.eg=0;const a=ll(p);$('la').value=a[0].toFixed(4);$('lo').value=a[1].toFixed(4);mt('DZ moved. Get the winds again if it moved far.')}}else M.rel=p;up(0,live)}
 // a new place becomes the middle of the map
-function here(a,o){const q=[+a,+o];if(!q.every(Number.isFinite))return;if(M.o&&Plan.len(Plan.add(xy(...q),M.dz,-1))<30)return;finish('rel');const rel=Plan.add(M.rel||[0,0],M.dz,-1);M.o=q;M.el=null;M.dz=[0,0];M.rel=M.rel?rel:null;if(M.pic&&!M.pic.o)M.pic.o=1;TL.clear();up(2)}
+function here(a,o,eg){const q=[+a,+o];if(!q.every(Number.isFinite))return;M.eg=eg?1:0;if(M.o&&Plan.len(Plan.add(xy(...q),M.dz,-1))<30)return;finish('rel');const rel=Plan.add(M.rel||[0,0],M.dz,-1);M.o=q;M.el=null;M.dz=[0,0];M.rel=M.rel?rel:null;if(M.pic&&!M.pic.o)M.pic.o=1;TL.clear();up(2)}
 
 // ---- find a place
 let PL=null,autoW=0;const CN=c=>{try{return new Intl.DisplayNames(['en'],{type:'region'}).of(c)}catch{return c}},fold=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -1033,16 +1050,34 @@ $('pf').onsubmit=e=>{e.preventDefault();find(1)};$('pl').onclick=e=>{const b=e.t
 $('mgps').onclick=()=>{closeFind();whereAmI()};
 
 // ---- the phone's own position, and the way out to other map apps
-let ME=null;
+// ME is the live position [lat, lon]. follow: the map keeps it in the middle until the user moves the map
+let ME=null,follow=0;const LV=Maps.live;
+const onMe=ms=>{if(!ME||!V||!M.o)return;const p=xy(...ME),I=insets();cam({k:Math.max(V.k,.02),x:p[0]-(I.l-I.r)/2/V.k,y:p[1]+(I.t-I.b)/2/V.k,auto:0},ms)};
+function meDot(){const e=$('me');e.hidden=!ME||!M.o||!V;if(e.hidden)return;const q=px(xy(...ME)),p=LV.get().p,r=Number.isFinite(p?.acc)?Math.min(900,p.acc*V.k*2):0,h=LV.get().hd??p?.hd??null;e.style.transform=`translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`;const a=e.children[0];a.style.width=a.style.height=r+'px';a.hidden=r<30;e.children[2].style.cssText=h===null?'display:none':`transform:rotate(${h.toFixed(0)}deg)`}
+function liveUI(){const e=$('lv'),s=LV.get(),b=e.children[1],n=e.children[2];$('loc').setAttribute('aria-pressed',!!(s.on&&follow));let c='',t='',u='';
+ if(s.on&&s.p){const old=Math.round((Date.now()-s.p.t)/1000);t=old>20?`Seen ${old} s ago`:Number.isFinite(s.p.acc)?`Live, ±${Math.max(1,Math.round(s.p.acc))} m`:'Live';c=old>20?'bad':'';if(M.eg)u='No DZ yet. Tap to set it.';else{const w=Maps.way([s.p.la,s.p.lo],ll(M.dz));u=w.m<25?'You are at the DZ':`DZ ${Maps.km(w.m)}, ${dg(Math.round(w.az)%360)} true`}}
+ else if(s.on){t=s.err?'No position yet':'Finding you...';u=s.err?'Go outdoors, clear sky':'Allow location if asked';c='wait'}
+ else if(M?.eg){t='Example DZ: Agra';u='Tap to set your own';c='eg'}
+ e.className=c;if(b.textContent!==t)b.textContent=t;if(n.textContent!==u)n.textContent=u;e.hidden=!t||!$('flag').hidden||WE.i>=0||!!mk}
+let hadMe=0;
+function liveOn(s){ME=s.on&&s.p?[s.p.la,s.p.lo]:null;if(!M?.o||!V)return;
+ if(ME&&!hadMe){hadMe=1;if(M.eg&&Maps.way(ME,M.o).m>3000){here(ME[0],ME[1],1);mt('The map is now where you are. Tap Place DZ, then tap the map at your DZ.')}else if(follow)mt('The blue dot is you.');if(follow)onMe(500)}
+ else if(ME&&follow&&!drag)onMe(500);if(!s.on){hadMe=0;if(s.err){mt(s.err);follow=0}}liveUI();meDot()}
+$('lv').onclick=()=>{const s=LV.get();if(M.eg){openFind();$('pq').focus()}else if(s.on)whereAmI();else LV.start()};
+function liveKey(){if(!LV.can())return whereAmI();const s=LV.get();LV.compass();
+ if(!s.on){follow=1;hadMe=0;mt('Finding you. Allow location if the phone asks.');LV.start()}
+ else if(!ME)mt(s.err||'Still finding you. Go outdoors with a clear sky.');
+ else if(!follow){follow=1;onMe(500);liveUI()}else whereAmI()}
 async function whereAmI(){
- if(!Maps.can())return UI.sheet('My location',`<p>${UI.hosted?'Location does not work while Scrop Drop runs inside Claude. Open the app at its own web address or in the Android app, then this button asks for permission.':'This browser gives no location here. It needs a secure (https) address.'}</p><p class="note" style="margin-top:12px">You can still find a town, or paste coordinates or a link from Google Maps.</p>`);
- const b=$('loc');b.disabled=true;mt('Finding your location. Allow it if the phone asks.');
- try{ME=await Maps.locate()}catch(e){b.disabled=false;mt(e.message);UI.sfx('deny');return}
- b.disabled=false;$('mt').classList.add('off');UI.sfx('done');const n=document.createElement('div');n.className='mapsheet';
- n.innerHTML=`<p class="co">${ME.map(x=>x.toFixed(4)).join(', ')}</p><button class="wide go" data-m="dz">Put the DZ here</button><button class="wide" data-m="see">Only show me on the map</button><button class="wide" data-m="map">Open it in a map app</button><p class="warnline">${LIVE?'Putting the DZ here also sends this place to Open-Meteo, a public weather service abroad, to get the winds. ':''}Do not use a real operational location.</p>`;
- const D=UI.sheet('You are here',n);n.onclick=e=>{const k=e.target.closest('[data-m]')?.dataset.m;if(!k)return;D.close();if(k==='dz')goPlace(ME[0],ME[1],'DZ set to your location');else if(k==='see'){const p=xy(...ME),I=insets();cam({k:V.k,x:p[0]-(I.l-I.r)/2/V.k,y:p[1]+(I.t-I.b)/2/V.k,auto:0},600)}else Maps.open([{n:'Me',la:ME[0],lo:ME[1]}]);rePlan()};
+ if(!Maps.can())return UI.sheet('My location',`<p>${UI.hosted?'Location does not work while Scorp Drop runs inside Claude. Open the app at its own web address or in the Android app, then this button asks for permission.':'This browser gives no location here. It needs a secure (https) address.'}</p><p class="note" style="margin-top:12px">You can still find a town, or paste coordinates or a link from Google Maps.</p>`);
+ if(!ME)return liveKey();
+ const n=document.createElement('div'),I0=LV.get().p;n.className='mapsheet';
+ n.innerHTML=`<p class="co">${ME.map(x=>x.toFixed(5)).join(', ')}</p><p class="note">${Number.isFinite(I0?.acc)?`Accurate to about ${Math.max(1,Math.round(I0.acc))} m. `:''}${esc(window.Grid?.label(ME[0],ME[1])||'')}</p><button class="wide go" data-m="dz">Put the DZ here</button><button class="wide" data-m="see">Keep me in the middle of the map</button><button class="wide" data-m="off">Turn live location off</button><button class="wide" data-m="map">Open it in a map app</button><p class="warnline">${LIVE?'Putting the DZ here also sends this place to Open-Meteo, a public weather service abroad, to get the winds. ':''}Do not use a real operational location.</p>`;
+ const D=UI.sheet('You are here',n);n.onclick=e=>{const k=e.target.closest('[data-m]')?.dataset.m;if(!k)return;D.close();if(k==='dz')goPlace(ME[0],ME[1],'DZ set to your location');else if(k==='off'){follow=0;LV.stop();mt('Live location is off.')}else if(k==='see'){follow=1;onMe(600);liveUI()}else Maps.open([{n:'Me',la:ME[0],lo:ME[1]}]);rePlan()};
 }
-$('loc').onclick=whereAmI;
+$('loc').onclick=liveKey;
+// the home screen opens the map on the live position
+window.openPart=k=>{if(k!=='me')return;show('map');follow=1;const s=LV.get();if(ME)onMe(500);else if(!s.on)LV.start();liveUI()};
 // ---- a map grid reference
 const mid=()=>{const I=insets();return ll(un((I.l+I.w-I.r)/2,(I.t+I.h-I.b)/2))};
 function gridRef(){closeFind();if(!M.o||!V)return;Grid.open({at:mid(),use:[['Put the DZ here',(p,n)=>goPlace(p[0],p[1],'DZ set to '+n)],['Put the exit here',(p,n)=>{const a=xy(...p);if(Plan.len(Plan.add(a,M.dz,-1))>40000){UI.toast('That point is more than 40 km from the DZ. Set the DZ first.',{bad:1,ms:6000});return}finish('rel');const was=M.rel;M.rel=a;up(1);glideFrom(was);mt('Exit set to '+n+'.')}],['Save it as a drop zone',(p,n)=>zoneForm(p,n)]]})}
@@ -1063,7 +1098,7 @@ function zoneGo(z){const q=z.p.map(p=>xy(...p)),X=q.map(a=>a[0]),Y=q.map(a=>a[1]
 function zones(){
  const n=node('<div class="zl"></div>').firstChild;closeFind();
  for(const z of ZL){const b=document.createElement('button');b.className='z';b.innerHTML='<b></b><span></span>';b.firstChild.textContent=z.n||'Drop zone';b.lastChild.textContent=sizeOf(z);b.onclick=()=>{D.close();zoneCard(z)};n.append(b)}
- n.insertAdjacentHTML('beforeend',`<button data-k="m" class="go">Mark a new one on the map</button><button data-k="g">Add one by grid reference or size</button><p class="note" style="font-size:16px">${LIVE?(M.lay==='sat'||M.lay==='day'?'You mark it on the satellite picture.':'Tip: choose Satellite under Map type first.'):'Satellite pictures cannot load inside Claude. They work when Scrop Drop runs at its own web address or in the Android app. Here you can mark on the built-in map, or on your own picture (Map type, My map picture).'} Drop zones stay on this device. Do not mark a real operational DZ.</p>`);
+ n.insertAdjacentHTML('beforeend',`<button data-k="m" class="go">Mark a new one on the map</button><button data-k="g">Add one by grid reference or size</button><p class="note" style="font-size:16px">${LIVE?(M.lay==='sat'||M.lay==='day'?'You mark it on the satellite picture.':'Tip: choose Satellite under Map type first.'):'Satellite pictures cannot load inside Claude. They work when Scorp Drop runs at its own web address or in the Android app. Here you can mark on the built-in map, or on your own picture (Map type, My map picture).'} Drop zones stay on this device. Do not mark a real operational DZ.</p>`);
  const D=UI.sheet(ZL.length?'Drop zones':'Mark a drop zone',n);n.addEventListener('click',e=>{const k=e.target.closest('[data-k]')?.dataset.k;if(!k)return;D.close();k==='m'?mkStart():zoneForm()})}
 function zoneCard(z,fresh){
  const n=node(`<div class="zf"><label>Name<input id="zn" maxlength="40" autocomplete="off" placeholder="Training DZ 1"></label><p>${sizeOf(z)}</p><div><p class="co">${z.c.map(v=>v.toFixed(5)).join(', ')}</p><p>${gridOf(z.c)||'Set up your DSM sheet to see its grid reference.'} <span style="color:var(--soft)">Middle of the drop zone</span></p></div><button class="wide go" data-k="u">${fresh?'Save and use as my DZ':'Use as my DZ'}</button>${fresh?'<button class="wide" data-k="s">Only save it</button>':'<button class="wide" data-k="v">Show it on the map</button><button class="wide" data-k="e">Move the corners</button><button class="wide" data-k="o">Open it in a map app</button><button class="wide" data-k="x">Delete</button>'}<p class="w">${LIVE?'Using it as your DZ also sends this place to Open-Meteo, a public weather service abroad, to get the winds. ':''}Do not mark a real operational DZ.</p></div>`).firstChild,i=n.querySelector('#zn');i.value=z.n||'';
@@ -1084,15 +1119,17 @@ function kmlOf(){
  if(a.path)P1.push(K.line('Canopy, estimate',a.path.map(p=>at(p,p[2])),'ffdcb986',5,mode,1));else P1.push(K.line('Canopy, estimate, lands short',short(a).map(p=>ll(p)),'ff5762ff',4));
  if(o.n>1)P1.push(K.line('Stick',[at(a.ex,o.exit),at(Q.b.ex,o.exit)],'ffe3edf4',5,mode));
  P1.push(K.line('Exit anywhere here to reach the DZ',ring(Q.lar,Q.rad),'ff88cb5b',3),K.line('Where you can reach from this exit',ring(a.c,Q.rad),'ffdcb986',2));
- return K.file('Scrop Drop plan','Training and planning aid. Estimates only. A qualified jumpmaster must work the release point independently and approve it.',P1)}
-$('gm').onclick=()=>{if(!M.o||!Q)return UI.sfx('deny');const z=ll(M.dz),e=ll(M.rel);closeWE();Maps.open([{n:'DZ',la:z[0],lo:z[1]},{n:'Exit',la:e[0],lo:e[1]}],{kml:kmlOf,file:'scrop-drop-plan.kml',what:'The exit, the DZ, the way down with heights and both circles. All of it is an estimate.'})};
+ return K.file('Scorp Drop plan','Training and planning aid. Estimates only. A qualified jumpmaster must work the release point independently and approve it.',P1)}
+$('gm').onclick=()=>{if(!M.o||!Q)return UI.sfx('deny');const z=ll(M.dz),e=ll(M.rel);closeWE();Maps.open([{n:'DZ',la:z[0],lo:z[1]},{n:'Exit',la:e[0],lo:e[1]}],{kml:kmlOf,file:'scorp-drop-plan.kml',what:'The exit, the DZ, the way down with heights and both circles. All of it is an estimate.'})};
 
 function getPic(u,then){const i=new Image;i.onload=()=>{pic=i;then?.()};i.src=u}
 function startMap(){
  M={...M0(),...(S.m||{})};const L0=LIVE?'sat':'world',ok=M.lay==='grid'||M.lay==='pic'||M.lay==='world'&&(P||!LIVE)||URLS[M.lay];if(!ok||!M.v2&&M.lay!=='pic')M.lay=L0;M.v2=1;let eg=0;
  if(!M.o){const a=$('la').value,b=$('lo').value;if(a&&b)M.o=[+a,+b];else{M.o=[27.1767,78.0081];eg=1}}
+ // the built-in example must never look like a real DZ. Plans saved before this mark existed are known by its coordinates
+ if(eg||M.eg===undefined&&M.o[0]===27.1767&&M.o[1]===78.0081&&!Plan.len(M.dz))M.eg=1;
  tool();panel();try{const u=localStorage.getItem(LSP);if(u)getPic(u,reDraw);else if(M.lay==='pic')M.lay=L0}catch{}
- lays();dock();up(2);mt(eg?'Showing Agra as an example. Find your place, then drag the exit or the DZ.':'Drag the Exit or DZ pin, or tap the map to place the one selected.');
+ lays();dock();up(2);LV.on(liveOn);liveUI();mt(eg?'Showing Agra as an example. Find your place, then drag the exit or the DZ.':'Drag the Exit or DZ pin, or tap the map to place the one selected.');
  const c=cv(),ps=new Map();let d0=0;const at=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
  // what is under the finger: a marker, the run-in arrow, or the ground
  const grab=p=>{if(!Q)return'pan';if(mk){let i=-1,b=30;mk.p.forEach((c,k)=>{const q=px(xy(...c)),d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<b){b=d;i=k}});mk.i=i;return i<0?'pan':'mk'}const far=q=>Math.hypot(p[0]-q[0],p[1]-q[1]),u=Plan.dir(Q.o.run),R1=px(M.rel),Z=[['rel',far(R1)-(M.tool==='rel'?4:0),30],['dz',far(px(M.dz))-(M.tool==='dz'?4:0),30],['run',far([R1[0]+u[0]*RR,R1[1]-u[1]*RR]),27]].filter(z=>z[1]<z[2]).sort((a,b)=>a[1]-b[1]);return Z.length?Z[0][0]:'pan'};
@@ -1101,14 +1138,14 @@ function startMap(){
   const m=grab(p);drag={m,mv:0,vx:0,vy:0,t:e.timeStamp};if(m==='rel'||m==='dz'){const q=px(m==='rel'?M.rel:M.dz);drag.o=[q[0]-p[0],q[1]-p[1]];M.tool=m;tool();UI.sfx('tick')}else if(m==='run')UI.sfx('tick');c.classList.add('hold');rePlan()};
  c.onpointermove=e=>{const p=at(e);if(!ps.has(e.pointerId)){if(e.pointerType==='mouse'&&!cal&&V){const m=grab(p);c.style.cursor=m==='pan'?'':'grab'}return}if(cal||!drag)return;const o=ps.get(e.pointerId);ps.set(e.pointerId,p);const dx=p[0]-o[0],dy=p[1]-o[1];drag.mv+=Math.hypot(dx,dy);
   if(drag.m==='zoom'&&ps.size===2){const[a,b]=[...ps.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);V=zoomed(d/(d0||d),[(a[0]+b[0])/2,(a[1]+b[1])/2]);d0=d;reDraw()}
-  else if(drag.m==='pan'){const dt=Math.max(1,e.timeStamp-drag.t);drag.t=e.timeStamp;drag.vx=mix(drag.vx,dx/dt,.4);drag.vy=mix(drag.vy,dy/dt,.4);V={...V,x:V.x-dx/V.k,y:V.y+dy/V.k,auto:drag.mv>6?0:V.auto};reDraw()}
+  else if(drag.m==='pan'){const dt=Math.max(1,e.timeStamp-drag.t);drag.t=e.timeStamp;drag.vx=mix(drag.vx,dx/dt,.4);drag.vy=mix(drag.vy,dy/dt,.4);V={...V,x:V.x-dx/V.k,y:V.y+dy/V.k,auto:drag.mv>6?0:V.auto};if(follow&&drag.mv>6){follow=0;liveUI()}reDraw()}
   else if(drag.mv>5&&(drag.m==='rel'||drag.m==='dz')){drag.to=un(p[0]+drag.o[0],p[1]+drag.o[1]);if(!drag.q)drag.q=setTimeout(()=>{if(drag){drag.q=0;put(drag.to,1)}},14)}
    else if(drag.m==='mk'){if(drag.mv>5){mk.p[mk.i]=ll(un(...p));mkUI();rePlan()}}
    else if(drag.m==='run'){const q=px(M.rel),a=n360(Math.round(Plan.az([p[0]-q[0],q[1]-p[1]])/5)*5);if(a!==nn(S.run,-1)){setRun(a);UI.sfx('detent')}}};
  c.onpointerup=c.onpointercancel=e=>{const p=ps.get(e.pointerId);ps.delete(e.pointerId);if(!p)return;const d=drag;if(!ps.size){drag=null;c.classList.remove('hold')}if(e.type==='pointercancel'||!d){if(d&&V)up();return}
   if(cal){const[ox,oy,s]=cal.t;if(cal.p.length<2){cal.p.push([(p[0]-ox)/s,(p[1]-oy)/s]);UI.sfx('latch');calUI();reDraw()}return}
    if(mk){if(d.m==='pan'&&d.mv<6){mk.p.push(ll(un(...p)));UI.sfx('latch');mkUI()}else if(d.m==='mk'&&d.mv>5)UI.sfx('ok');return rePlan()}
-   if(d.m==='pan'&&d.mv<6){const w=un(...p);UI.sfx('ok');const k=M.tool,a=M[k];put(w);if(k==='rel')glideFrom(a);UI.toast(k==='dz'?'DZ moved.':'Exit moved.',{act:'Undo',ms:4000,fn(){finish('rel');M[k]=a;up()}})}
+   if(d.m==='pan'&&d.mv<6){const w=un(...p);UI.sfx('ok');const k=M.tool,a=M[k],o0=M.o,r0=M.rel,e0=M.eg;put(w);if(k==='rel')glideFrom(a);UI.toast(k==='dz'?'DZ moved.':'Exit moved.',{act:'Undo',ms:4000,fn(){finish('rel');const far=M.o!==o0;M.o=o0;M.rel=r0;M[k]=a;M.eg=e0;if(far)TL.clear();up(far?2:0)}})}
   else if(d.m==='pan'&&!UI.still&&e.timeStamp-d.t<60&&Math.hypot(d.vx,d.vy)>.25){const v=V;cam({...v,x:v.x-d.vx*140/v.k,y:v.y+d.vy*140/v.k},380)}
   else if((d.m==='rel'||d.m==='dz')&&d.mv>5){clearTimeout(d.q);if(d.to)put(d.to);UI.sfx('ok')}
   else if(d.m==='run'){run();up();UI.sfx('ok')}rePlan()};
@@ -1116,7 +1153,7 @@ function startMap(){
  // keys: arrows move the selected marker, plus and minus zoom, comma and full stop turn the run-in
  c.addEventListener('keydown',e=>{if(cal||!V)return;const n=(e.shiftKey?1:6)/V.k,k={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,n],ArrowDown:[0,-n]}[e.key];if(k){e.preventDefault();put(Plan.add(M.tool==='dz'?M.dz:M.rel,k));UI.sfx('detent')}else if(e.key==='+'||e.key==='=')zoom(1.5,null,200);else if(e.key==='-')zoom(1/1.5,null,200);else if(e.key===','||e.key==='.'){setRun(n360(nn(S.run,0)+(e.key==='.'?5:-5)));run();up();UI.sfx('detent')}});
  new ResizeObserver(()=>{dock();if(V?.auto&&!cal)fit();reDraw()}).observe($('stage'));
- new IntersectionObserver(x=>{FX.seen=x[0].isIntersecting;if(FX.seen)fxGo();else stopPlay()}).observe(c);
+ new IntersectionObserver(x=>{FX.seen=x[0].isIntersecting;LV.show(FX.seen);if(FX.seen)fxGo();else stopPlay()}).observe(c);
 }
 function setRun(a){S.run=a;S.ex=null;const e=$('s-run');if(e)e.value=a;R=H.calc(S);up(0,1)}
 
@@ -1150,7 +1187,7 @@ addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('dial
  if(mk)mkEnd();else if(cal){$('cx').click()}else if($('pf').classList.contains('on')){closeFind();$('pq').blur()}else if(WE.i>=0)closeWE();else if(PY)stopPlay();else if(view==='map'&&!wide.matches&&D.s!=='peek')setD('peek');else if(view!=='map')show('map');else return;e.preventDefault()},true);
 wide.addEventListener('change',()=>{D.s='peek';panel();dock()});
 
-const start=d=>{let L=null;try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=d?.winds?newer(d):L?.winds?newer(L):fresh('c1');all();startMap();toMap();run();window.claude?.hot?.snapshot?.(()=>S);const ro=new ResizeObserver(draw);ro.observe($('plot'));new ResizeObserver(dock).observe($('top'));show(location.hash==='#winds'?'win':'map');document.fonts?.ready.then(()=>{dock();reDraw()})};
+const start=d=>{let L=null;try{L=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=d?.winds?newer(d):L?.winds?newer(L):fresh('c1');all();startMap();toMap();run();window.claude?.hot?.snapshot?.(()=>S);const ro=new ResizeObserver(draw);ro.observe($('plot'));new ResizeObserver(dock).observe($('top'));show(location.hash==='#winds'?'win':'map');if(location.hash==='#me')openPart('me');document.fonts?.ready.then(()=>{dock();reDraw()})};
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script></body></html>

@@ -1,4 +1,4 @@
-// Scrop Drop design kit: sound, touch feedback, dials, sheets. Load in <head> after ui.css, before the page script.
+// Scorp Drop design kit: sound, touch feedback, dials, sheets. Load in <head> after ui.css, before the page script.
 // It never reads or writes a page's saved data. Its own settings live under "scrop-ui".
 window.UI = (() => {
   const doc = document, root = doc.documentElement, reduce = matchMedia('(prefers-reduced-motion:reduce)');

@@ -18,8 +18,10 @@ window.Film = (() => {
     dusk:   { k: [.000, .30, 1.04, 1.00], hi: [.050, .016, -.040], lo: [-.012, .004, .036], b: .85, v: .34 },  // home screen, high up
     ember:  { k: [.006, .34, 1.06, .94], hi: [.055, .020, -.045], lo: [-.014, .006, .040], b: .80, v: .36 },  // home screen, near the ground
     field:  { k: [.010, .34, 1.05, .90], hi: [.048, .020, -.036], lo: [-.016, .002, .030], b: .55, v: .30 },  // lessons in evening light
+    day:    { k: [.020, .30, 1.00, 1.14], hi: [.012, .004, -.006], lo: [-.012, .002, .020], b: .26, v: .24 },  // the RA-1 in daylight
     snow:   { k: [.004, .30, .98, .98],  hi: [.040, .006, -.012], lo: [-.020, .002, .046], b: .60, v: .30 },  // mountain wind
     studio: { k: [.004, .28, 1.02, .96], hi: [.030, .012, -.020], lo: [-.006, .002, .020], b: .60, v: .26 },  // parts of the RA-1
+    reel:   { k: [.004, .20, 1.02, 1.03], hi: [.018, .006, -.014], lo: [-.008, .002, .016], b: .30, v: .22 },  // the rendered film: it has its own contrast already
     air:    { k: [.070, .34, 1.12, 1.10], hi: [.040, .018, -.032], lo: [-.018, .004, .032], b: .34, v: .32 },  // video: hazy air, so deeper blacks
     ground: { k: [.030, .34, .97, .90],  hi: [.050, .018, -.030], lo: [-.014, .000, .038], b: .60, v: .32 }   // video: low over the field
   };
@@ -214,7 +216,7 @@ window.Film = (() => {
           if (F.w !== w || F.h !== h) F.size(w, h);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, F.src); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
-          F.grade(v.currentTime < CUT ? 'air' : 'ground'); F.run((performance.now() - t0) / 1000);
+          F.grade(v.dataset.look || (v.currentTime < CUT ? 'air' : 'ground')); F.run((performance.now() - t0) / 1000);
         } catch (e) { dead = true; c.hidden = true; console.warn('Film finish off for the video:', e.message); return }
       }
       if (run && !document.hidden) raf = requestAnimationFrame(paint);
@@ -224,6 +226,7 @@ window.Film = (() => {
     document.addEventListener('visibilitychange', go); new ResizeObserver(go).observe(v);
     c.addEventListener('webglcontextlost', () => { dead = true; c.hidden = true });
     if (v.poster) { poster.onload = go; poster.src = v.poster }
+    v.addEventListener('emptied', () => { if (v.poster && poster.src !== v.poster) poster.src = v.poster });   // the page put in another video
     return { paint: go, canvas: c };
   }
 

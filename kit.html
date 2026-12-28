@@ -15,8 +15,13 @@
 h1.solo{padding-top:16px}
 #ls{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
 #ls>li{scroll-margin-top:122px;background:var(--plate);border-radius:4px;box-shadow:inset 0 1px 0 #ffffff14}
-.hd{width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:none!important;box-shadow:none!important;transform:none!important;padding:12px 14px;min-height:72px}
-.hd .lamp{width:22px;height:22px;justify-self:center}
+#ls>li{overflow:hidden}
+.hd{width:100%;display:grid;grid-template-columns:92px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;background:none!important;box-shadow:none!important;transform:none!important;padding:0 14px 0 0;min-height:92px;justify-content:stretch}
+/* the item itself, cut out of the 3D model, on a lit shelf. The lamp in its corner turns green when the item is checked */
+.pic{position:relative;align-self:stretch;min-height:92px;background:radial-gradient(90% 80% at 50% 42%,#574848,#2a2122 62%,#1b1516);box-shadow:inset -1px 0 0 #00000070}
+.pic i{position:absolute;inset:0;background:url(kit-items.png) 50% calc(var(--i)*100%/9)/92px auto no-repeat;filter:drop-shadow(0 5px 5px #0009)}
+.pic .lamp{position:absolute;left:8px;top:8px;width:16px;height:16px;outline:2px solid #120d0ec0}
+.hd[aria-expanded=true] .pic i{animation:hit .3s var(--out)}
 .hd b{display:block;font:800 27px/1.05 var(--disp)}
 .hd small{display:block;font:500 15px/1.3 var(--text);color:var(--soft);margin-top:3px}
 .hd .kg{font:800 24px/1 var(--disp);color:var(--sand);white-space:nowrap}
@@ -71,7 +76,7 @@ function total() {
   $('why').textContent = left < 0 ? `${-left} kg over the limit. Take weight off before you jump.` : !s ? 'Fill in the weights and they add up here.' : `${left} kg left.${none ? ` ${none} item${none > 1 ? 's have' : ' has'} no weight yet.` : ''}`;
 }
 const kilo = w => +w ? `<span class="kg">${E(w)} kg</span>` : '<span class="kg no">No weight</span>';
-const card = (key, n, where, w, on, body) => `<li data-key="${key}"><button class="hd" data-o="${key}" aria-expanded="${open === key}"><span class="lamp ${on ? 'g' : ''}"></span><span><b>${E(n)}</b><small>${where}</small></span>${w}</button>${open === key ? `<div class="bd">${body}</div>` : ''}</li>`;
+const card = (key, n, where, w, on, body) => `<li data-key="${key}"><button class="hd" data-o="${key}" aria-expanded="${open === key}"><span class="pic"${key[0] === 'i' ? ` style="--i:${key.slice(1)}"><i></i>` : '>'}<span class="lamp ${on ? 'g' : ''}"></span></span><span><b>${E(n)}</b><small>${where}</small></span>${w}</button>${open === key ? `<div class="bd">${body}</div>` : ''}</li>`;
 const fields = (key, r) => `<div class="two"><label>Weight, kg<input type="number" min="0" step="any" inputmode="decimal" data-f="w" data-r="${key}" value="${E(r?.w)}"></label><label>Make, serial, checked by<input data-f="m" data-r="${key}" value="${E(r?.m)}"></label></div>`;
 function draw() {
   $('ls').innerHTML = IT.map(([n, where, d, c, t, p], i) => { const r = find(n), k = 'i' + i; return card(k, n, where, kilo(r?.w), S.c[c], `<p>${d}</p><label class="ck"><input type="checkbox" data-c="${c}" ${S.c[c] ? 'checked' : ''}><span>${t}</span></label>${fields(k, r)}${p ? `<div class="row"><button data-3="${p}">See it in 3D</button></div>` : ''}`) }).join('')

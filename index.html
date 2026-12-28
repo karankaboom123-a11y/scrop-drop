@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Scrop Drop</title>
-<meta name="claude:search" content="Scrop Drop is one app for a parachute jump day, built like a game. The main menu is a live 3D descent at dusk: scroll from exit height past the canopy to the landing area, and open the jump plan, map with drop zones and release point (HARP), seats and sticks, equipment list, checklist, jump recorder and log, RA-1 3D model, canopy lessons and training video. Carbon black, maroon and bone white. Also known as a jump day hub or parachute training toolkit.">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#0e0b0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Scrop Drop"><meta name="robots" content="noindex">
+<title>Scorp Drop</title>
+<meta name="claude:search" content="Scorp Drop is one app for a parachute jump day, built like a game. The main menu is a live 3D descent at dusk: scroll from exit height past the canopy to the landing area, and open the jump plan, map with drop zones and release point (HARP), seats and sticks, equipment list, checklist, jump recorder and log, RA-1 3D model, canopy lessons and training video. Carbon black, maroon and bone white. Also known as a jump day hub or parachute training toolkit.">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#0e0b0c"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Scorp Drop"><meta name="robots" content="noindex">
 <link rel="icon" href="icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil:wght@900&text=SCROPD&display=swap"><link rel="stylesheet" href="ui.css"><script src="ui.js"></script>
 <style>
 html,body{height:100%;overflow:hidden}
@@ -30,18 +30,29 @@ body{display:grid;grid-template:"sub" auto "main" minmax(0,1fr) "bar" auto/minma
 .stop h2{font-size:clamp(76px,23vw,120px);line-height:.82;margin-left:-.03em;text-shadow:0 2px 30px #0b0709}
 .stop .say{margin:12px 0 14px;font-size:18px;line-height:1.4;max-width:34ch;text-shadow:0 1px 10px #0b0709,0 0 2px #0b0709}
 .keys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-width:560px}
-.keys a{display:grid;align-content:center;gap:3px;min-height:66px;padding:9px 13px;border-radius:3px;background:#1d1718f0;color:var(--ink);text-decoration:none;box-shadow:inset 0 1px 0 #ffffff24,0 3px 0 #000;transition:transform .09s,box-shadow .09s,background .16s}
-.keys a:first-child:nth-last-child(odd){grid-column:1/-1}
+.keys a{display:grid;align-content:end;gap:3px;min-height:106px;padding:9px 13px 10px;border-radius:4px;background:#1d1718;color:var(--ink);text-decoration:none;box-shadow:0 3px 0 #000,0 10px 24px #0007;transition:transform .09s,box-shadow .09s;position:relative;overflow:hidden;isolation:isolate}.keys a:not(:first-child:nth-last-child(odd)){min-height:124px}
+/* each key carries a picture of what is behind it. The shade under the words keeps them readable on any picture */
+.keys a::before{content:"";position:absolute;inset:0 0 36%;z-index:-2;background:var(--pic) var(--at,50% 40%)/cover;transition:transform .7s var(--out),filter .3s}
+.keys a::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#1a131400 22%,#1a1314e6 56%,#1a1314 65%);box-shadow:inset 0 1px 0 #ffffff3d,inset 0 0 0 1px #ffffff14;border-radius:4px}
+.keys a:first-child:nth-last-child(odd){grid-column:1/-1;min-height:128px;align-content:center}
+.keys a:first-child:nth-last-child(odd)::before{inset:0 0 0 36%}.keys a:first-child:nth-last-child(odd)::after{background:linear-gradient(90deg,#1a1314 37%,#1a1314b0 52%,#1a131400 78%)}
+.keys a:first-child:nth-last-child(odd) span{max-width:19ch}
 .keys a:active{transform:translateY(3px);box-shadow:inset 0 2px 5px #0009}
-.keys b{font:800 26px/1 var(--disp)}.keys span{font-size:15px;line-height:1.25;color:#cfc3ba}
-@media(hover:hover){.keys a:hover{background:var(--act)}.keys a:hover span{color:#fff}}
-.keys a:focus-visible{background:var(--act)}.keys a:focus-visible span{color:#fff}
+.keys b{font:800 28px/1 var(--disp);text-shadow:0 1px 6px #0b0709}.keys span{font-size:15px;line-height:1.25;color:#e4dad1;text-shadow:0 1px 4px #0b0709}
+.keys a:active::before{transform:scale(1.07)}
+@media(hover:hover){.keys a:hover::before{transform:scale(1.07);filter:brightness(1.12)}}
+.keys a:focus-visible::before{transform:scale(1.07)}
 .stop small{display:block;margin-top:14px;font-size:14px;line-height:1.4;color:#cfc3ba;max-width:62ch;text-shadow:0 1px 6px #0b0709}
 #top{position:fixed;left:16px;right:12px;top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px}
 .mark{font:900 34px/1 "Big Shoulders Stencil",var(--disp);letter-spacing:.01em;text-transform:uppercase;color:var(--ink)}
 #top h1{flex:1;display:flex;align-items:center;gap:10px;text-shadow:0 1px 14px #0b0709}#top h1 img{width:46px;height:49px;filter:drop-shadow(0 1px 8px #0b0709)}
 #top button{background:#1d1718e6}#top svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2}
-.page #top{display:none}
+.page #top,.page #here{display:none}
+/* live location, under the title */
+#here{position:fixed;left:16px;top:calc(78px + env(safe-area-inset-top));display:grid;grid-template-columns:auto auto;gap:0 10px;justify-items:start;min-height:52px;padding:7px 15px 7px 13px;background:#120d0ee0;text-align:start}
+#here i{width:12px;height:12px;border-radius:50%;align-self:center;box-shadow:inset 0 0 0 2.500px var(--sky)}#here.on i{background:var(--sky);animation:hr 2.200s infinite var(--out)}#here.wait i{animation:hw 1s infinite alternate}
+@keyframes hr{from{box-shadow:0 0 0 0 #86b9dc90}to{box-shadow:0 0 0 14px #86b9dc00}}@keyframes hw{to{opacity:.2}}
+#here b{font:800 22px/1.05 var(--disp);font-variant-numeric:tabular-nums}#here span{grid-column:2;font:500 14px/1.2 var(--text);color:#cfc3ba}
 #tape{display:none}
 
 /* bottom bar on phones: four sections round the altimeter, which leads home */
@@ -68,7 +79,13 @@ iframe{border:0;flex:1;width:100%;height:100%;background:var(--bg)}
 video{display:block;width:100%;max-height:68dvh;background:#000;aspect-ratio:16/9}.film{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .vw:fullscreen video{max-height:none;height:100%;object-fit:contain}
 .vc{display:flex;align-items:center;gap:10px;padding:8px 10px 11px;background:var(--deck)}.vc input{flex:1}.vc svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}.vc .num{font-size:22px;white-space:nowrap;min-width:78px;text-align:center}
-@media(max-width:560px){.vc{flex-wrap:wrap}.vc input{order:-1;flex:1 1 100%}.vc .num{margin-right:auto}}
+#s-training .seg{margin:0 0 12px;max-width:560px}
+#cap{min-height:88px;margin-top:14px!important;font-size:18px;line-height:1.4}#cap b{display:block;font:800 32px/1 var(--disp);margin-bottom:5px}
+#ch{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}#ch[hidden]{display:none}
+#ch button{display:grid;align-content:end;justify-items:start;min-height:84px;padding:7px 9px;font:800 20px/1 var(--disp);position:relative;overflow:hidden;isolation:isolate;text-align:start;text-shadow:0 1px 5px #000;background:#1d1718;color:var(--ink);transform:none}
+#ch button::before{content:"";position:absolute;inset:0;z-index:-2;background:url(film-chapters.jpg) 0 calc(var(--i)*100%/7)/100% 800%}#ch button::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#0000 25%,#0d090ae0 85%)}
+#ch button[aria-current=true]{box-shadow:inset 0 0 0 3px var(--sand)}#ch button[aria-current=true]::after{box-shadow:inset 0 0 0 3px var(--sand);border-radius:3px}
+@media(max-width:560px){#ch{grid-template-columns:repeat(2,minmax(0,1fr))}.vc{flex-wrap:wrap}.vc input{order:-1;flex:1 1 100%}.vc .num{margin-right:auto}}
 #s-training .w{padding:0;max-width:1180px}#s-training h2{margin-bottom:12px}#s-training p{margin-top:12px;font-size:18px}
 .rc{display:grid;grid-template-columns:170px minmax(0,1fr);gap:24px;align-items:center;max-width:820px}.rc img{width:100%;height:auto;border-radius:12px;outline:6px solid #000}.rc p{margin-top:12px}
 .c{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:28px 44px;margin-top:28px}.c h3{font-size:28px}.c li{margin:9px 0}.c ol{padding-left:22px;margin:10px 0 0}.c p{margin-top:10px}
@@ -87,29 +104,33 @@ video{display:block;width:100%;max-height:68dvh;background:#000;aspect-ratio:16/
   .page #opt2{display:flex}
   body:not(.page) #bar{display:none}
   .stop{padding:110px 5vw 9vh;justify-content:center}.stop h2{font-size:clamp(120px,13vw,210px)}.stop .say{font-size:22px;margin:18px 0 22px}
-  .keys{max-width:600px;gap:12px}.keys a{min-height:84px;padding:12px 18px}.keys b{font-size:32px}.keys span{font-size:16px}
+  .keys{max-width:640px;gap:12px}.keys a:not(:first-child:nth-last-child(odd)){min-height:168px;padding:12px 18px}.keys a:first-child:nth-last-child(odd){min-height:170px;padding:12px 18px}.keys b{font-size:34px}.keys span{font-size:16px}
   #top{left:5vw;right:3vw;top:28px}#top h1{font-size:48px;gap:14px}#top h1 img{width:68px;height:72px}
+  #here{left:auto;right:calc(3vw + 126px);top:26px}
   #tape{display:block;position:fixed;right:3vw;bottom:5vh;width:230px}.page #tape{display:none}
   #tape nav{display:grid;margin-bottom:14px;justify-items:end}#tape nav a{font:800 28px/1 var(--disp);color:#cfc3ba;text-decoration:none;min-height:44px;display:grid;align-items:center;transition:color .2s,transform .3s var(--out);transform-origin:100% 50%;text-shadow:0 1px 10px #0b0709}#tape nav a[aria-current]{color:var(--ink);transform:scale(1.35)}
   #tape p{text-align:center;font-size:14px;color:#cfc3ba;margin-top:4px;text-shadow:0 1px 6px #0b0709}
 }
+@media(max-width:380px){#top .mark{font-size:28px;white-space:nowrap}#top h1 img{width:40px;height:43px}}
 @media(max-width:420px){#bar a{font-size:19px}#sub a{padding-inline:9px}}
 @media(max-width:899px){#bar .kids{display:none}#opt2{display:none}}
 #opt2{margin-top:auto}
-@media(max-height:640px) and (max-width:899px){.stop h2{font-size:64px}.keys a{min-height:54px}.stop .say{margin:8px 0;font-size:16px}}
+@media(max-height:740px) and (max-width:899px){.keys a:not(:first-child:nth-last-child(odd)){min-height:100px}.keys a:first-child:nth-last-child(odd){min-height:96px}}
+@media(max-height:640px) and (max-width:899px){.stop h2{font-size:64px}.keys a:not(:first-child:nth-last-child(odd)),.keys a:first-child:nth-last-child(odd){min-height:66px}.keys a:not(:first-child:nth-last-child(odd))::before{display:none}.stop .say{margin:8px 0;font-size:16px}}
 .sw{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:58px;border-top:1px solid var(--line)}.sw:first-child{border:0}
 </style></head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas><div id="veil"></div>
-<div id="ramp"><i></i><i></i><p><img src="logo.svg" alt="" width="200" height="212"><span class="mark" aria-hidden="true">Scrop Drop</span><span class="lamps"><b class="lamp r" id="lr"></b><b class="lamp" id="lg"></b></span><span id="lt" role="status">Loading the 3D scene</span></p></div>
+<div id="ramp"><i></i><i></i><p><img src="logo.svg" alt="" width="200" height="212"><span class="mark" aria-hidden="true">Scorp Drop</span><span class="lamps"><b class="lamp r" id="lr"></b><b class="lamp" id="lg"></b></span><span id="lt" role="status">Loading the 3D scene</span></p></div>
 <div id="home" tabindex="-1" aria-label="Main menu"></div>
-<div id="top"><h1 class="mark"><img src="logo.svg" alt="">Scrop Drop</h1><button class="icon" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="icon" id="opt" aria-label="Options"><svg viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></div>
+<div id="top"><h1 class="mark"><img src="logo.svg" alt="">Scorp Drop</h1><button class="icon" id="full" aria-label="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button class="icon" id="opt" aria-label="Options"><svg viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg></button></div>
+<button id="here" hidden><i></i><b></b><span></span></button>
 <div id="tape"><nav id="tn" aria-label="Sections"></nav><div id="alt"></div><p>Height in this scene</p></div>
 <nav id="sub" class="seg" aria-label="Pages in this section"></nav>
 <main id="main"></main>
 <nav id="bar" aria-label="Sections"></nav>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="film.js"></script><script src="craft.js"></script><script src="menu3d.js"></script>
+<script src="maps.js"></script><script src="film.js"></script><script src="cloth.js"></script><script src="craft.js"></script><script src="colors.js"></script><script src="menu3d.js"></script>
 <script>{
 const $ = i => document.getElementById(i), read = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } };
 // id: name, full name, file, page of its own on claude.ai
@@ -143,12 +164,13 @@ const state = {
   checklist() { const n = Object.entries(read('jump-check')?.c || {}).filter(([k, v]) => v && !k.startsWith('kit')).length; return n ? `${n} of 51 ticked` : 'Spotter and jumper' },
   app: () => 'Set up the phone',
   route() { const n = (read('canopy-route-log-1')?.jumps || []).filter(j => j.id !== 'sample').length; return n ? `${n} jump${n === 1 ? '' : 's'} saved` : 'Open a recording' },
-  ra1: () => 'Turn it round, tap any part',
+  ra1: () => 'Take it apart, change its colors',
   class() { const s = read('canopy-class'), n = (s?.done || []).filter(x => x < 8 || x === 9).length; return s?.fly != null ? `Best landing ${s.fly} of 100` : n ? `${n} of 9 lessons done` : 'Ten lessons and a quiz' },
-  training: () => '83 seconds, with sound'
+  training: () => 'New film, 8 short chapters'
 };
 
-$('home').innerHTML = G.map((g, i) => `<section class="stop" id="g${i}" aria-label="${g.n}"><div><h2>${g.n}</h2><p class="say">${g.say}</p><div class="keys">${g.p.map(k => `<a href="#${k}" data-k="${k}" data-sfx="drop"><b>${T[k][0]}</b><span></span></a>`).join('')}</div>${i ? '' : '<small>Training and planning aid. A qualified jumpmaster checks every plan, stick and jumper against the unit SOP and the RA-1 manual. Do not enter classified or real operational details.</small>'}</div></section>`).join('');
+const PIC = { plan: '46% 20%', harp: '50% 46%', sticks: '50% 60%', kit: '50% 38%', checklist: '60% 50%', ra1: '50% 20%', route: '60% 24%', class: '50% 14%', training: '50% 42%' };   // which part of each picture to show
+$('home').innerHTML = G.map((g, i) => `<section class="stop" id="g${i}" aria-label="${g.n}"><div><h2>${g.n}</h2><p class="say">${g.say}</p><div class="keys">${g.p.map(k => `<a href="#${k}" data-k="${k}" data-sfx="drop" style="--pic:url(pic-${k === 'app' ? 'route' : k}.jpg)${PIC[k] ? ';--at:' + PIC[k] : ''}"><b>${T[k][0]}</b><span></span></a>`).join('')}</div>${i ? '' : '<small>Training and planning aid. A qualified jumpmaster checks every plan, stick and jumper against the unit SOP and the RA-1 manual. Do not enter classified or real operational details.</small>'}</div></section>`).join('');
 const fill = () => $('home').querySelectorAll('[data-k]').forEach(a => a.lastElementChild.textContent = state[a.dataset.k]());
 $('tn').innerHTML = G.map((g, i) => `<a href="#home" data-g="${i}" data-sfx="move">${g.n}</a>`).join('');
 $('bar').innerHTML = G.map((g, i) => `<a href="#${g.p[0]}" data-g="${i}" style="grid-column:${i < 2 ? i + 1 : i + 2};grid-row:1">${g.n}</a><div class="kids" data-kids="${i}"></div>`).join('') + '<button id="hm" aria-label="Main menu" data-sfx="back"></button><button id="opt2">Options</button>';
@@ -163,22 +185,48 @@ const HELP = {
     : ['Tap Start before you board, outdoors, then Pocket mode.', 'After landing, tap Stop twice. The jump opens by itself.', 'It is for review on the ground. It is not an altimeter.'],
   kit: ['Tap an item to see where it sits and what to check.', 'Type its weight. The total at the top adds up against the 204 kg limit.', 'Tap See it in 3D to look at it on the jumper.'],
   checklist: ['Choose who you are: spotter or jumper.', 'Read the large line. If it is true, tap Confirm.', 'If any line in the red bar at the top is true, do not exit.'],
-  ra1: ['Drag to turn it, pinch to zoom.', 'Tap Jump to see a whole jump, step by step.', 'Tap Parts, then tap anything to learn its name and job.'],
+  ra1: ['Drag to turn it, pinch to zoom.', 'Tap Jump to see a whole jump, step by step.', 'Tap Parts, then Take apart. Tap anything to learn its name and job. Colors changes the look.'],
   class: ['Pull the L and R toggles yourself, in every step.', 'The line above the card tells you which hand to pull.', 'Not sure? Tap Show me. Pull a toggle to take over.'],
-  training: ['Tap play. It is 83 seconds long, with sound.', 'It shows opening, canopy check, pattern, flare and landing.', 'Then try the lessons.']
+  training: ['Tap play. The words under the picture say what is happening.', 'Tap a chapter to jump to it.', 'Tap Pattern lesson for the older video with the landing pattern map.']
 };
 const help = () => UI.sheet(T[cur][1], `<ol style="margin:0;padding-left:26px;display:grid;gap:14px;font-size:19px;line-height:1.4">${HELP[cur].map(x => `<li>${x}</li>`).join('')}</ol>`);
 const APP = `<div class="w" style="padding:0"><div class="rc"><img src="start.png" alt="The Record screen of the phone app, with a large green Start button" width="195" height="380"><div><h2>Record a jump with your phone</h2><p><b>The green Start button is in the phone app, not on this page.</b> Claude pages cannot use your location. The app works out exit altitude, deployment altitude, free-fall time, canopy time and route.</p></div></div>
-<div class="c"><div><h3>Android</h3><ol><li>Get <b>ScropDrop-Logger.apk</b> from the Scrop Drop chat and open it on the phone.</li><li>Allow installing from that source. Play Protect may warn you, because the app is not from the Play Store.</li><li>Tap Start and allow precise location.</li><li>Test it first: record a walk or a drive and check that GPS and air pressure both show readings.</li></ol></div>
+<div class="c"><div><h3>Android</h3><ol><li>Get <b>ScropDrop-Logger.apk</b> from the Scorp Drop chat and open it on the phone.</li><li>Allow installing from that source. Play Protect may warn you, because the app is not from the Play Store.</li><li>Tap Start and allow precise location.</li><li>Test it first: record a walk or a drive and check that GPS and air pressure both show readings.</li></ol></div>
 <div><h3>On the jump</h3><ol><li>Tap Start before you board, outdoors, and wait for GPS to say good.</li><li>Lock the phone. Carry it in an outer pocket that closes, clear of handles and lines.</li><li>After landing, tap Stop twice. The jump opens by itself.</li><li>Before the jump, open Map, winds, HARP: get the wind every 1,000 ft, then place the exit and DZ on the live map.</li></ol></div>
-<div><h3>iPhone</h3><p>Use the Scrop Drop web app: put the folder <b>ScropDrop-iPhone</b> online, open its address in Safari, then Share, Add to Home Screen. The screen must stay on while it records, so use Pocket mode. Skydive Logger is the safer choice for an important jump: export CSV or GPX and open it in the Log tab.</p><p class="note">Follow your unit’s rules on phones and location. The app has not yet been tried on a real jump. It is not an altimeter.</p></div></div></div>`;
-const VID = `<div class="w"><h2>Training video</h2><div class="vw"><div class="vs"><video id="vid" playsinline preload="metadata" poster="poster.jpg" src="training.mp4" aria-label="Training video"></video></div><div class="vc"><button id="vp" class="icon go" aria-label="Play" data-sfx=""><svg viewBox="0 0 24 24"><path/></svg></button><input id="vt" type="range" min="0" max="83" step=".1" value="0" aria-label="Position in the video"><span class="num" id="vn">0:00</span><button id="vm" class="icon" aria-label="Sound off"><svg viewBox="0 0 24 24"><path/></svg></button><button id="vf" class="icon" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div></div><p>Opening, canopy check, where the equipment sits, landing pattern, lowering the rucksack, flare and landing. 83 seconds, with sound.</p></div>`;
+<div><h3>iPhone</h3><p>Use the Scorp Drop web app: open its web address in Safari, then Share, Add to Home Screen. The screen must stay on while it records, so use Pocket mode. Skydive Logger is the safer choice for an important jump: export CSV or GPX and open it in the Log tab.</p><p class="note">Follow your unit’s rules on phones and location. The app has not yet been tried on a real jump. It is not an altimeter.</p></div></div></div>`;
+// the film's chapters: start in seconds, name, what to look at
+const CH = [
+  [0, 'Free fall', 'Stable, belly to earth, arms and legs even. Keep checking your height.'],
+  [5, 'Pull', 'The hand goes to the main handle and pulls. The pilot chute reaches clean air and tugs the container open.'],
+  [8.5, 'Opening', 'Bag, lines, then the wing. The slider comes down the lines and keeps the opening from being too hard.'],
+  [15.5, 'Canopy check', 'Look up. Is it there, is it square, does it steer? If not, follow the drill you were taught.'],
+  [20.5, 'Equipment', 'Handles, rings, oxygen and navigation board: know where each one sits before you need it.'],
+  [25, 'Turn', 'The right toggle bends the right back edge down. That side slows and the wing turns right.'],
+  [31, 'Final', 'Into the wind, both hands high. Look down, then release the rucksack so that it lands first.'],
+  [35, 'Flare and land', 'Close to the ground both toggles come down together. Feet and knees together, then walk it out.']
+];
+const VID = `<div class="w"><h2>Training video</h2><div class="seg" id="vs" role="group" aria-label="Choose a video"><button aria-pressed="true" data-v="0">The jump</button><button aria-pressed="false" data-v="1">Pattern lesson</button></div><div class="vw"><div class="vs"><video id="vid" playsinline preload="metadata" poster="film-poster.jpg" data-look="reel" src="film.mp4" aria-label="Training video"></video></div><div class="vc"><button id="vp" class="icon go" aria-label="Play" data-sfx=""><svg viewBox="0 0 24 24"><path/></svg></button><input id="vt" type="range" min="0" max="46" step=".1" value="0" aria-label="Position in the video"><span class="num" id="vn">0:00</span><button id="vm" class="icon" aria-label="Sound off"><svg viewBox="0 0 24 24"><path/></svg></button><button id="vf" class="icon" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div></div><p id="cap" aria-live="polite"></p><div id="ch" role="group" aria-label="Chapters">${CH.map((c, i) => `<button data-t="${c[0]}" style="--i:${i}" data-sfx="move">${c[1]}</button>`).join('')}</div><p class="note">Made on a computer from the app’s own RA-1 model, for teaching. Shape and timing are estimates, not RA-1 data. Your instructor and the RA-1 manual come first.</p></div>`;
 // own keys for the video, so they stay on top of the film finish
 function player() {
   const v = $('vid'), box = v.closest('.vw'), p = $('vp'), t = $('vt'), m = $('vm'), f = $('vf'), ic = (b, d, n) => { b.querySelector('path').setAttribute('d', d); b.setAttribute('aria-label', n) }, mm = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  const show = () => { ic(p, v.paused ? 'M7 4l13 8-13 8z' : 'M8 5v14M16 5v14', v.paused ? 'Play' : 'Pause'); ic(m, v.muted ? 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6' : 'M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8M19.500 5c4 4 4 10 0 14', v.muted ? 'Sound on' : 'Sound off'); if (Number.isFinite(v.duration)) t.max = v.duration; t.value = v.currentTime; $('vn').textContent = mm(v.currentTime) + ' / ' + mm(+t.max) };
+  const show = () => { ic(p, v.paused ? 'M7 4l13 8-13 8z' : 'M8 5v14M16 5v14', v.paused ? 'Play' : 'Pause'); ic(m, v.muted ? 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6' : 'M4 9v6h4l5 4V5L8 9zM17 8c2 2 2 6 0 8M19.500 5c4 4 4 10 0 14', v.muted ? 'Sound on' : 'Sound off'); if (Number.isFinite(v.duration)) t.max = v.duration; t.value = v.currentTime; $('vn').textContent = mm(v.currentTime) + ' / ' + mm(+t.max); chap() };
+  // the words under the picture follow the film
+  let now = -1; const chap = () => { const n = $('ch').hidden ? 99 : CH.findLastIndex ? CH.findLastIndex(c => v.currentTime >= c[0] - .02) : CH.filter(c => v.currentTime >= c[0] - .02).length - 1; if (n === now) return; now = n; $('cap').innerHTML = n === 99 ? '<b>Pattern lesson</b>The older video: opening, canopy check, the landing pattern on a map with the wind, lowering the rucksack, flare and landing. 83 seconds, with sound.' : `<b>${CH[n][1]}</b>${CH[n][2]}`; [...$('ch').children].forEach((b, i) => b.setAttribute('aria-current', i === n)) };
+  $('ch').onclick = e => { const b = e.target.closest('button'); if (!b) return; seek(+b.dataset.t + .02); if (v.paused) flip(); v.closest('.vw').scrollIntoView({ block: 'nearest', behavior: UI.still ? 'auto' : 'smooth' }) };
+  $('vs').onclick = e => { const b = e.target.closest('button'); if (!b || b.getAttribute('aria-pressed') === 'true') return; const old = +b.dataset.v; v.pause(); for (const x of $('vs').querySelectorAll('button')) x.setAttribute('aria-pressed', x === b); $('ch').hidden = !!old; if (old) delete v.dataset.look; else v.dataset.look = 'reel'; v.poster = old ? 'poster.jpg' : 'film-poster.jpg'; t.max = old ? 83 : 46; v.src = old ? 'training.mp4' : 'film.mp4'; v.load(); show() };
+  // some hosts cannot skip inside a video. Then load the whole file once and skip in that
+  let want = null;
+  const seek = async s => {
+    const q = v.seekable;
+    if (v.readyState < 1 || v.src.startsWith('blob:') || q.length && q.end(q.length - 1) >= Math.min(s, v.duration - .5)) { v.currentTime = s; return }
+    const busy = want !== null, src = v.src; want = s; if (busy) return;
+    try {
+      const b = await (await fetch(src)).blob(); if (v.src !== src) return;
+      const on = !v.paused; v.src = URL.createObjectURL(b); v.currentTime = want; if (on) v.play().catch(() => {});
+    } catch { UI.toast('Could not skip. Check the internet and tap again.', { bad: 1 }) } finally { want = null }
+  };
   const flip = () => v.paused ? v.play().catch(() => UI.toast('The video did not start. Tap play again.', { bad: 1 })) : v.pause();
-  p.onclick = flip; box.firstChild.onclick = flip; m.onclick = () => { v.muted = !v.muted; show() }; t.oninput = () => { v.currentTime = +t.value };
+  p.onclick = flip; box.firstChild.onclick = flip; m.onclick = () => { v.muted = !v.muted; show() }; t.oninput = () => seek(+t.value);
   f.onclick = () => document.fullscreenElement ? document.exitFullscreen() : box.requestFullscreen ? box.requestFullscreen().catch(() => {}) : v.webkitEnterFullscreen?.();
   for (const e of ['play', 'pause', 'timeupdate', 'loadedmetadata', 'ended', 'seeked']) v.addEventListener(e, show); show();
   window.Film?.video(v);
@@ -206,7 +254,7 @@ H.addEventListener('pointermove', e => M?.aim(e.clientX / innerWidth * 2 - 1), {
 // ---- pages
 const frame = k => made[k]?.querySelector('iframe')?.contentWindow;
 function open(k, part) {
-  const g = grp(k), was = cur; home = false; body.classList.add('page'); M?.run(false); UI.wind(0); last[g] = k; mark(g); at = g;
+  const g = grp(k), was = cur; home = false; body.classList.add('page'); M?.run(false); LV?.show(0); UI.wind(0); last[g] = k; mark(g); at = g;
   const li = G[g].p.map(p => `<a href="#${p}" ${p === k ? 'aria-current="page"' : ''}>${T[p][0]}</a>`).join('');
   if ($('sub').dataset.g !== '' + g) { $('sub').innerHTML = li + '<button class="hp" aria-label="How this page works">?</button>'; $('sub').dataset.g = g } else $('sub').querySelectorAll('a').forEach(a => a.hash === '#' + k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('bar').querySelectorAll('.kids').forEach((e, i) => e.innerHTML = i === g ? (G[i].p.length > 1 ? li : '') + '<button class="hp">How this page works</button>' : ''); $('bar').querySelectorAll(':scope>[data-g]').forEach((a, i) => a.href = '#' + (last[i] || G[i].p[0]));
@@ -218,12 +266,12 @@ function open(k, part) {
     $('main').append(s); if (k === 'training') player()
   } else { setTimeout(() => cur === k && frame(k)?.focus(), 40); if (part) frame(k)?.openPart?.(part) }
   const s = made[k], same = was && grp(was) === g, d = same ? Math.sign(G[g].p.indexOf(k) - G[g].p.indexOf(was)) : 0; s.style.setProperty('--dx', d * 70 + 'px'); s.style.setProperty('--dy', d ? '0px' : '70px'); s.classList.remove('in'); void s.offsetWidth; s.classList.add('in');
-  document.title = T[k][1] + ', Scrop Drop'; cur = k; goTo = ''
+  document.title = T[k][1] + ', Scorp Drop'; cur = k; goTo = ''
 }
 let cur = null;
 function menu(g) {
-  const i = g ?? (cur ? grp(cur) : at < 0 ? 0 : at); home = true; body.classList.remove('page'); UI.wind(0); $('vid')?.pause(); for (const p in made) made[p].hidden = true; cur = null; fill(); document.title = 'Scrop Drop';
-  at = i; H.scrollTop = i * H.clientHeight; M?.go(i, 1); scrolled(); mark(i); M?.run(true); H.focus({ preventScroll: true })
+  const i = g ?? (cur ? grp(cur) : at < 0 ? 0 : at); home = true; body.classList.remove('page'); UI.wind(0); $('vid')?.pause(); for (const p in made) made[p].hidden = true; cur = null; fill(); document.title = 'Scorp Drop';
+  LV?.show(1); at = i; H.scrollTop = i * H.clientHeight; M?.go(i, 1); scrolled(); mark(i); M?.run(true); H.focus({ preventScroll: true })
 }
 function route() { const k = location.hash.slice(1); T[k] && grp(k) >= 0 ? k !== cur && open(k, goTo) : k === 'app' ? location.replace('#route') : (cur || !home || at < 0) && menu() }
 let goTo = '';                                                                   // a part of the 3D page asked for by another page
@@ -236,11 +284,30 @@ document.addEventListener('click', e => { if (e.target.closest('.hp') && cur) he
 $('hm').onclick = () => cur ? SCROP.home() : to(0);
 H.addEventListener('click', e => { const a = e.target.closest('[data-k]'); if (a && !UI.still) { e.preventDefault(); M?.dive(); setTimeout(() => location.hash = a.hash, 170) } });
 
+// ---- live location on the menu. It asks once, then the phone asks for its own permission
+const LV = Maps.live;
+function liveUI(s) {
+  const e = $('here'), b = e.children[1], n = e.children[2]; e.hidden = !LV.can(); e.className = s.on ? s.p ? 'on' : 'wait' : '';
+  if (s.on && s.p) {
+    const m = read('harp-calc')?.m, old = Math.round((Date.now() - s.p.t) / 1000), w = m?.o && !m.eg && Maps.way([s.p.la, s.p.lo], [m.o[0] + m.dz[1] / 111320, m.o[1] + m.dz[0] / (111320 * Math.cos(m.o[0] * Math.PI / 180))]);
+    b.textContent = `${s.p.la.toFixed(5)}, ${s.p.lo.toFixed(5)}`; n.textContent = (old > 20 ? `Seen ${old} s ago` : `Live${Number.isFinite(s.p.acc) ? `, ±${Math.max(1, Math.round(s.p.acc))} m` : ''}`) + (w ? `. DZ ${Maps.km(w.m)} at ${String(Math.round(w.az) % 360).padStart(3, '0')}°` : '');
+  } else if (s.on) { b.textContent = 'Finding you...'; n.textContent = s.err || 'Allow location if the phone asks' }
+  else { b.textContent = 'Turn on live location'; n.textContent = s.err ? 'Blocked. Tap for help' : 'See yourself on the map' }
+}
+LV.on(liveUI);
+$('here').onclick = () => { const s = LV.get(); if (s.err && !s.on) return UI.sheet('Location is blocked', '<p>The phone or browser said no. To allow it:</p><ol style="padding-left:24px;display:grid;gap:10px;margin:12px 0 0"><li><b>Android, Chrome:</b> tap the sign left of the web address, then Permissions, then turn Location on.</li><li><b>iPhone:</b> Settings, Apps, Safari, Location, Allow. Also Settings, Privacy and Security, Location Services on.</li><li>Close the app and open it again.</li></ol>').querySelector('ol').insertAdjacentHTML('afterend', '<div class="row" style="margin-top:18px"><button class="go" onclick="this.closest(\'dialog\').close();Maps.live.start()">Try again</button></div>'); s.on ? SCROP.go('harp', 'me') : LV.start() };
+function askLive() {
+  if (cur || !LV.can() || LV.pref().asked || document.querySelector('dialog[open]')) return;
+  const d = UI.sheet('Show where you are?', '<p>Scorp Drop can show your live position on the map, with the distance and direction to your DZ. Your phone will ask you to allow it.</p><p class="note" style="margin-top:12px">Your position stays on this phone and is not saved. The satellite and street maps receive the area you look at. For use on the ground, not under canopy. Follow your unit’s rules on phones and location.</p><div class="row" style="margin-top:20px"><button class="go" data-y style="flex:1">Allow live location</button><button data-n>Not now</button></div>');
+  d.querySelector('[data-y]').onclick = () => { d.close(); LV.compass(); LV.start() }; d.querySelector('[data-n]').onclick = () => { LV.asked(); d.close() };
+}
+
 // ---- options
 const AI = 'https://claude.ai/artifact/';
 function options() {
   const sw = (k, t) => `<label class="sw" for="o-${k}">${t}<input type="checkbox" id="o-${k}" ${UI.set[k] ? 'checked' : ''}></label>`;
-  const d = UI.sheet('Options', `<div>${sw('snd', 'Sounds')}${sw('hap', 'Vibration, on phones that have it')}${sw('film', 'Film look in 3D and video')}</div><h3 style="margin:22px 0 6px">Move around</h3><p class="note">Scroll or swipe the menu to come down through the scene. Keyboard: arrows choose, Enter opens, Escape goes back to the menu. A game controller works too.</p><details style="margin-top:12px"><summary>A page is blank or stuck</summary><p>Open it by itself:</p><div class="row" style="margin-top:8px">${Object.values(T).filter(t => UI.hosted ? t[3] : t[2]).map(t => `<a class="btn" href="${UI.hosted ? AI + t[3] : t[2]}">${t[1]}</a>`).join('')}</div></details><p style="margin-top:18px;font-weight:600">Training and planning aid. A qualified jumpmaster checks every plan, stick and jumper against the unit SOP and the RA-1 manual. Do not enter classified or real operational details.</p>`);
+  const d = UI.sheet('Options', `<div>${LV.can() ? `<label class="sw" for="o-live">Live location<input type="checkbox" id="o-live" ${LV.get().on ? 'checked' : ''}></label>` : ''}${sw('snd', 'Sounds')}${sw('hap', 'Vibration, on phones that have it')}${sw('film', 'Film look in 3D and video')}</div><h3 style="margin:22px 0 6px">Move around</h3><p class="note">Scroll or swipe the menu to come down through the scene. Keyboard: arrows choose, Enter opens, Escape goes back to the menu. A game controller works too.</p><details style="margin-top:12px"><summary>A page is blank or stuck</summary><p>Open it by itself:</p><div class="row" style="margin-top:8px">${Object.values(T).filter(t => UI.hosted ? t[3] : t[2]).map(t => `<a class="btn" href="${UI.hosted ? AI + t[3] : t[2]}">${t[1]}</a>`).join('')}</div></details><p style="margin-top:18px;font-weight:600">Training and planning aid. A qualified jumpmaster checks every plan, stick and jumper against the unit SOP and the RA-1 manual. Do not enter classified or real operational details.</p>`);
+  const ol = d.querySelector('#o-live'); if (ol) ol.onchange = () => ol.checked ? LV.start() : LV.stop();
   for (const k of ['snd', 'hap', 'film']) d.querySelector('#o-' + k).onchange = e => { UI.saveOpt(k, e.target.checked ? 1 : 0); if (k === 'snd' && !e.target.checked) UI.wind(0) }
 }
 $('opt').onclick = $('opt2').onclick = options;
@@ -264,7 +331,7 @@ addEventListener('gamepadconnected', () => { if (!gi) { gi = setInterval(pad, 40
 
 // ---- start
 fill(); needle(0); route(); if (!cur) scrolled();
-const ready = t => { $('lr').className = 'lamp'; $('lg').className = 'lamp g'; $('lt').textContent = t || ''; setTimeout(() => $('ramp').classList.add('open'), UI.still ? 0 : 260); setTimeout(() => $('ramp').remove(), 1700) };
+const ready = t => { $('lr').className = 'lamp'; $('lg').className = 'lamp g'; $('lt').textContent = t || ''; setTimeout(() => $('ramp').classList.add('open'), UI.still ? 0 : 260); setTimeout(() => $('ramp').remove(), 1700); setTimeout(askLive, 2100) };
 (async () => {
   try {
     if (!window.THREE) throw Error('no 3D library'); const m = new Menu3D($('sky')); await m.load();

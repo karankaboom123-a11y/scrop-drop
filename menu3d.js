@@ -103,13 +103,14 @@ class Menu3D {
       if (r.body?.getReader) { const rd = r.body.getReader(), d = new TextDecoder(); let got = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.length; s += d.decode(value, { stream: true }); if (k) prog?.(Math.min(1, got / size)) } } else s = await r.text();
       const b = atob(JSON.parse(s)), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o.buffer
     };
-    const [far, t0, t1, t2, t3, t5, c0, c3] = await Promise.all([bin('ra1-far.json', 453754, 1), tx('t0.jpg', 1), tx('t1.jpg', 1), tx('t2.jpg', 1), tx('t3.jpg', 1), tx('t5.jpg', 1), tx('cl0.png'), tx('cl3.png')]);
-    this.tex = { 0: t0, 1: t1, 2: t2, 3: t3, 5: t5 }; const M = this.parse(far);
+    const [far, t0, t1, t2, t3, t5, c0, c3] = await Promise.all([bin('ra1-far.json', 376634, 1), tx('t0.jpg', 1), tx('t1.jpg', 1), tx('t2.jpg', 1), tx('t3.jpg', 1), tx('t5.jpg', 1), tx('cl0.png'), tx('cl3.png')]);
+    this.tex = { 0: t0, 1: t1, 2: t2, 3: t3, 5: t5 }; const M = this.parse(far); this.worn = [M.g];
+    const dress = this.dress = () => window.Colors?.dress(t0, this.worn); dress(); window.Colors?.watch(() => { dress(); this.still() });      // the colors picked in RA-1 in 3D
     // the stick: lead in front and lowest, the others behind and a little above, as taught in the class
     for (let i = 0; i < 5; i++) this.J.push(this.jumper(M, i));
     this.puffs([c0, c3]); this.trail(); prog?.(1);
     // the ground and the detailed jumper follow once the menu is already on screen
-    this.more = () => { this.more = null; Promise.all([tx('land.jpg'), tx('near.jpg')]).then(([a, b]) => { this.ground(a, b); this.still() }).catch(() => {}); bin('ra1.json').then(b => { const M = this.parse(b); Craft.joints(M.g); const j = this.jumper(M, 0); j.rig = 1; this.S.remove(this.J[0].g); this.J[0] = j; this.still(); this.warm(j.g) }).catch(() => {}) }
+    this.more = () => { this.more = null; Promise.all([tx('land.jpg'), tx('near.jpg')]).then(([a, b]) => { this.ground(a, b); this.still() }).catch(() => {}); bin('ra1.json').then(b => { const M = this.parse(b); this.worn.push(M.g); this.dress(); Craft.joints(M.g); const j = this.jumper(M, 0); j.rig = 1; this.net = Craft.wing(this.R, M.g.filter(q => q.tag === 'cl').map(q => q.G), this.lv); this.nm = new window.THREE.Matrix4(); this.S.remove(this.J[0].g); this.J[0] = j; this.still(); this.warm(j.g) }).catch(() => {}) }
   }
 
   // same file format as class/world.js
@@ -122,8 +123,10 @@ class Menu3D {
       if (e.uv !== undefined) { const u = new Int16Array(buf, o + e.uv, e.n * 2), q = new Float32Array(e.n * 2); for (let i = 0; i < q.length; i++) q[i] = u[i] / 1000; G.setAttribute('uv', new T.BufferAttribute(q, 2)) }
       G.setIndex(new T.BufferAttribute(e.wide ? new Uint32Array(buf, o + e.i, e.t * 3) : new Uint16Array(buf, o + e.i, e.t * 3), 1)); G.computeVertexNormals();
       if (e.l !== undefined) { G.morphAttributes.position = [f3(e.l, e.n), f3(e.r, e.n)]; G.morphTargetsRelative = true }
-      const cl = e.tag === 'cl', m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 ? this.tex[e.tex] : null, roughness: e.metal ? .34 : cl ? .62 : .82, metalness: e.metal ? .75 : 0, side: cl ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
+      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 50), 3)) }
+      const cl = e.tag === 'cl', m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 && !e.tri ? this.tex[e.tex] : null, roughness: e.metal ? .34 : cl ? .62 : .82, metalness: e.metal ? .75 : 0, side: cl ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
       Craft.alive(m, this.lv ||= Craft.still());                                        // ripples, pilot chute and legs, set in frame()
+      if (e.tri) Craft.wrap(m, this.tex[e.tex], .52);
       if (cl) { m.emissive = new T.Color(.10, .035, .02); m.emissiveIntensity = .22 }
       if (!e.metal) window.Film?.glow(m, cl ? { through: .26, wrap: .12 } : { through: 0, wrap: .10 }); // low sun through the fabric
       Craft.detail(m, e.metal ? 'metal' : cl ? 'cloth' : 'cordura');
@@ -245,6 +248,7 @@ class Menu3D {
         const c = (t * .07) % 1, o = Math.abs(this.want) > .15 ? Math.max(-1, Math.min(1, this.want * 1.5)) : c > .55 && c < .68 ? -.75 : c > .74 && c < .87 ? .75 : 0;
         this.yaw = (this.yaw || 0) + (o - (this.yaw || 0)) * (1 - Math.exp(-dt * 5));
         Craft.reach(this.lv, { yaw: this.yaw, nod: .1 + .04 * Math.sin(t * .5), tip: -b.rotation.x * .45, pull: [l, r], hold: [1, 1] });
+        if (this.net) { if (UI.still) this.net.rest0(); else { g.updateMatrix(); b.updateMatrix(); this.net.step(dt, this.nm.multiplyMatrices(g.matrix, b.matrix), { lite: this.low > 0, hold: 12, calm: .18, gust: 4 + 7 * Math.abs(lag), far: .32 }) } }   // the canopy as real cloth
       }
       for (const m of mo) { m.morphTargetInfluences[0] = l; m.morphTargetInfluences[1] = r }
     }
