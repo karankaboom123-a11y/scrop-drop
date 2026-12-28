@@ -8,7 +8,7 @@ const sunDir = az => V(Math.cos(SUN_EL) * Math.sin(az), Math.sin(SUN_EL), -Math.
 
 // sky colours in screen values. The tail decides how the colour is written out
 const skyShader = tail => `
-varying vec3 d; uniform vec3 s;
+varying vec3 d; uniform vec3 s; uniform sampler2D p; uniform float pk;
 void main(){
   vec3 n = normalize(d);
   float h = max(n.y, 0.);
@@ -19,6 +19,12 @@ void main(){
   c = mix(c, vec3(.27,.23,.23), smoothstep(.01, -.14, n.y));
   float q = max(dot(n, s), 0.);
   c += vec3(1.,.72,.42) * (pow(q, 1600.) * 3. + pow(q, 90.) * .28 + pow(q, 9.) * .1);
+  if (pk > 0.) {                                             // the photo sky, turned so that its sun stands where ours does
+    float u = .5 + (atan(n.x, -n.z) - atan(s.x, -s.z) + 2.235) * .15915494;
+    vec3 w = texture2D(p, vec2(fract(u), .5 + asin(clamp(max(n.y, .006), -1., 1.)) * .31830989)).rgb;
+    w = mix(w, vec3(.735,.690,.665), smoothstep(.05, -.01, n.y));
+    c = mix(c, w + vec3(1.,.78,.5) * (pow(q, 1600.) * 1.6 + pow(q, 90.) * .12), pk);
+  }
   ${tail}
 }`;
 const skyVertex = 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -47,6 +53,13 @@ const bendable = (m, u) => {
   return m;
 };
 
+// the same path as FALL, for one point of the cloth net: this is where the falling canopy is drawn to
+const tip = (v, f, s) => {
+  const S = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x) }, up = S(.5, 1.7, v.y) * Math.min(f, 1), a = up * 1.75 * s, c = Math.cos(a), n = Math.sin(a), x = v.x, y = v.y - .55;
+  v.x = x * c - y * n; v.y = .55 + x * n + y * c; v.z *= 1 - .3 * up;
+  if (f > 0) { const g = up * S(.72, 1.7, f), X = v.x, z = v.z, w = .05 + .15 * (1 + Math.sin(X * 2.7 + z * 1.9) * Math.cos(z * 3.1 - X * 1.3)) + .07 * (1 + Math.sin(X * 6 + z * 4.3) * Math.sin(z * 5 - X * 2)); v.x -= s * Math.max(0, v.y + 1.46) * .8 * g; v.y = Math.max(-1.40 + (v.y + 1.46) * (1 - .88 * g), -1.40 + w * up) }
+};
+
 // How things move. This is for the eye only: the flight itself is worked out in sim.js and does not change.
 // Every number is free to tune. swing: how fast a swing goes (larger is quicker), calm: how soon it dies out (1 = no overshoot)
 const MOVE = {
@@ -57,13 +70,15 @@ const MOVE = {
   air: .55, windAir: .16,                   // bumps in the air: always, and more for each m/s of wind
   ripple: [.016, .026, .15],                // fabric ripples in meters: full speed, deep brakes, stalled
   drag: .075,                               // air drag on the lowered rucksack: it trails a little behind
-  knees: [.10, .055, .42],                  // knee bend on landing: least, for each m/s, most
+  knees: [.10, .055, .42, .34],             // knee bend on landing: least, for each m/s, most, and how low the jumper stays afterwards
   look: { swing: 8.5, calm: .8, side: .7, most: 1.15 },   // the head turns before the canopy does. side, most: how far, in radians
   reach: .45,                               // seconds for a hand to go from the riser into the toggle
+  cloth: { full: 13, fallen: 2.4, gust: 3.6, brakes: 4, wind: .35, stall: 12 },   // how hard the air shapes the canopy, up and fallen. How much it is shaken: always, on the brakes, for each m/s of wind, stalled
   slack: .06,                               // how far a hand in the toggle draws it down by itself
 };
 // a swing: s = [place, speed], pulled toward `to`
 const swing = (s, to, o, dt) => { const w = o.swing; s[1] += ((to - s[0]) * w * w - 2 * o.calm * w * s[1]) * dt; s[0] += s[1] * dt };
+let folds = null; const FOLDS = () => folds || (folds = new T.TextureLoader().load('../ra1-folds.jpg'), folds.wrapS = folds.wrapT = T.RepeatWrapping, folds.anisotropy = 4, folds);
 const UP = V(0, 1, 0), HOOK = V(-.3, -.7, 0);        // HOOK: where the rucksack hangs
 
 class World {
@@ -91,7 +106,7 @@ class World {
     this.still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
     this.sunV = sunDir(2.2);
-    const uniforms = { s: { value: this.sunV } };
+    const uniforms = this.skyU = { s: { value: this.sunV }, p: { value: null }, pk: { value: 0 } };
     const sky = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms, vertexShader: skyVertex,
       fragmentShader: skyShader('c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233))) * 43758.5453) - .5) / 200.; gl_FragColor = vec4(c, 1.);') });
     this.sky = new T.Mesh(new T.SphereGeometry(8000, 32, 20), sky);
@@ -100,11 +115,19 @@ class World {
     // soft light from the sky, worked out once
     const pm = new T.PMREMGenerator(R), es = new T.Scene();
     const dim = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms, vertexShader: skyVertex,
-      fragmentShader: skyShader('gl_FragColor = vec4(pow(min(c, vec3(1.4)), vec3(1.8)) * 2.1, 1.);\n#include <encodings_fragment>\n') });
+      fragmentShader: skyShader('gl_FragColor = vec4(pow(min(c, vec3(1.4)), vec3(1.8)) * (pk > 0. ? .95 : 2.1), 1.);\n#include <encodings_fragment>\n') });
     es.add(new T.Mesh(new T.SphereGeometry(4000, 24, 16), dim));
     const eg = new T.Mesh(new T.CircleGeometry(3000, 20), new T.MeshBasicMaterial({ color: lin(0x4a4a3a) }));
     eg.rotation.x = -Math.PI / 2; eg.position.y = -60; es.add(eg);
     s.environment = pm.fromScene(es, .02, 1, 9000).texture;
+    // the photo sky (../sky-low.jpg, rendered in Blender). Until it is there, or if it cannot load, the painted one stays
+    new T.TextureLoader().load('../sky-low.jpg', t => {
+      t.generateMipmaps = false; t.minFilter = t.magFilter = T.LinearFilter;
+      uniforms.p.value = t; uniforms.pk.value = 1;
+      s.fog.color.copy(lin(0xbcb0aa)); s.fog.near = 500; s.fog.far = 6800;
+      s.environment = pm.fromScene(es, .02, 1, 9000).texture;
+      this.sun.color.setHex(0xffd9ab); this.sun.intensity = 2.35;
+    }, undefined, () => {});
 
     this.sun = new T.DirectionalLight(0xffc999, 3.1);
     this.sun.castShadow = true;
@@ -183,12 +206,15 @@ class World {
       G.setIndex(new T.BufferAttribute(e.wide ? new Uint32Array(buf, o + e.i, e.t * 3) : new Uint16Array(buf, o + e.i, e.t * 3), 1));
       G.computeVertexNormals();
       if (e.l !== undefined) { G.morphAttributes.position = [f3(e.l, e.n), f3(e.r, e.n)]; G.morphTargetsRelative = true }
-      const m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 ? this.tex[e.tex] : null, roughness: e.metal ? .34 : e.tag === 'cl' ? .62 : .86, metalness: e.metal ? .75 : 0, side: e.tag === 'cl' ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
+      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 50), 3)) }
+      const m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 && !e.tri ? this.tex[e.tex] : null, roughness: e.metal ? .34 : e.tag === 'cl' ? .62 : .86, metalness: e.metal ? .75 : 0, side: e.tag === 'cl' ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
       if (e.tag === 'cl' && e.tex >= 0) { m.emissive = lin(0x7a7440); m.emissiveIntensity = .07 }
       const u = e.tag === 'ruck' ? rest : live;
       Craft.alive(bendable(m, fall), u);
       const dm = near ? Craft.alive(bendable(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, morphTargets: e.l !== undefined }), fall), u) : null;
       if (!e.metal) window.Film?.glow(m, e.tag === 'cl' ? { through: .34, wrap: .14 } : { through: 0, wrap: .10 });   // sunlight comes through the fabric
+      if (e.tri) Craft.wrap(m, this.tex[e.tex], .52);                                       // sculpted cloth: the pattern comes from three sides
+      if (near && !e.metal && e.tag !== 'cl' && e.tex >= 0 && !e.tri) { m.normalMap = FOLDS(); m.normalScale.set(.6, .6) }   // folds in the uniform and rucksack
       Craft.detail(m, e.metal ? 'metal' : e.tag === 'cl' ? 'cloth' : 'cordura');
       return { G, m, dm, tag: e.tag };
     });
@@ -227,7 +253,7 @@ class World {
     this.S.add(g);
     const W = this;
     const ph = this.js.length * 2.1, ro = [0, 0], pi = [0, 0], lf = [0, 0], ls = [0, 0];      // swings: roll, pitch, legs forward, legs sideways
-    const P = V(), vel = V(), A = V(), dir = V(), old = V(), q1 = new T.Quaternion, q2 = new T.Quaternion, e1 = new T.Euler;
+    const P = V(), vel = V(), A = V(), dir = V(), old = V(), q1 = new T.Quaternion, q2 = new T.Quaternion, e1 = new T.Euler, m4 = new T.Matrix4;
     let len = 0, tl = 0, was = null, hung = 0;
     const yaw = [0, 0], nod = [0, 0], hold = [0, 0], pull = [0, 0], got = [0, 0]; let since = 0;      // head, hands (0 on the riser, 1 in the toggle)
     const J = { g, b, rk, rope, low: 0, near, down: 0, f: null,
@@ -303,6 +329,7 @@ class World {
         if (J.down && on) {
           const gs = Math.min(9, f.hit.gs), run = Math.min(2.6, gs * .42) * (1 - Math.exp(-tl / .5)), n = MOVE.knees;
           kn = Math.min(n[2], n[0] + n[1] * f.hit.vs) * (tl < .16 ? tl / .16 : Math.exp(-(tl - .16) * 2.6));
+          { const s = Math.max(0, Math.min(1, (tl - 1.1) / 1.5)); kn = Math.max(kn, n[3] * s * s * (3 - 2 * s) + s * .012 * Math.sin(tl * 1.7)) }      // then down low by the canopy, instead of standing stiff
           step = .24 * Math.min(1, gs / 3) * Math.sin(tl * 10) * Math.exp(-tl / .55);
           b.position.x += Math.sin(f.hd) * run; b.position.z -= Math.cos(f.hd) * run;
         }
@@ -317,7 +344,16 @@ class World {
           Craft.reach(M.live, { yaw: yaw[0], nod: nod[0], tip: -ro[0] * .45, pull, hold });
         }
         b.updateMatrix();
+        if (near) J.drape(dt, br);
         J.hang(dt, kn);
+      },
+      // the canopy as real cloth (cloth.js): the flight says where it should be, the net gets there with weight, stretch, wind and ground
+      drape(dt, br) {
+        const net = M.wing === undefined ? M.wing = Craft.wing(W.R, M.g.filter(q => q.tag === 'cl').map(q => q.G), M.live) : M.wing; if (!net) return;
+        if (W.still) return net.rest0(); if (!dt) net.net.reset();
+        const f = J.f, F = M.fall.value, k = Math.min(1, F.x * 1.6), o = MOVE.cloth, w = W.wind || [0, 0], a = Math.min(1, F.x) * 1.75 * F.y, mx = (p, q) => p + (q - p) * k, rest = Math.max(0, (F.x - 1) / .7);
+        M.live.uNetK.value.set(1, Math.cos(a), Math.sin(a), 0); g.updateMatrix(); m4.multiplyMatrices(g.matrix, b.matrix);
+        net.step(dt, m4, { lite: W.plain || W.low, hold: mx(o.full, o.fallen + rest), calm: mx(.2, .9), gust: mx(o.gust + o.brakes * br + o.wind * Math.hypot(w[0], w[1]) + o.stall * (f.st || 0), 1.6 * (1 - rest)), g: 5 * k, air: 1.6 * k * (1 - .6 * rest), wind: [w[0] * .5, 0, w[1] * .5], far: mx(.32, 1.1), squash: mx(.2, .45), floor: J.down ? .12 : null }, J.down ? v => tip(v, F.x, F.y) : null);
       },
       // the lowered rucksack: a weight on a line. It swings, trails, touches down first and is dragged along
       hang(dt, kn) {
