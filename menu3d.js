@@ -123,7 +123,7 @@ class Menu3D {
       if (e.uv !== undefined) { const u = new Int16Array(buf, o + e.uv, e.n * 2), q = new Float32Array(e.n * 2); for (let i = 0; i < q.length; i++) q[i] = u[i] / 1000; G.setAttribute('uv', new T.BufferAttribute(q, 2)) }
       G.setIndex(new T.BufferAttribute(e.wide ? new Uint32Array(buf, o + e.i, e.t * 3) : new Uint16Array(buf, o + e.i, e.t * 3), 1)); G.computeVertexNormals();
       if (e.l !== undefined) { G.morphAttributes.position = [f3(e.l, e.n), f3(e.r, e.n)]; G.morphTargetsRelative = true }
-      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 50), 3)) }
+      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 45), 3)) }
       const cl = e.tag === 'cl', m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 && !e.tri ? this.tex[e.tex] : null, roughness: e.metal ? .34 : cl ? .62 : .82, metalness: e.metal ? .75 : 0, side: cl ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
       Craft.alive(m, this.lv ||= Craft.still());                                        // ripples, pilot chute and legs, set in frame()
       if (e.tri) Craft.wrap(m, this.tex[e.tex], .52);

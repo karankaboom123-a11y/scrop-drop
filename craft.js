@@ -63,13 +63,16 @@ window.Craft = (() => {
   // The living part of the jumper model (class/a/ra1*.json: feet at y -1.5, canopy at 5 to 7, pilot chute above): ripples in the fabric,
   // a dancing pilot chute, legs that swing, knees that bend on landing. Everything is a function of the place in the model, so the
   // lines stay fixed to the cloth. uLive: time, ripple size in meters, feet forward, feet sideways. uBody: knee bend, step, collapse, breathing
-  // The head and the arms turn on joints. aRig: which part (1 head, 2 left arm, 3 right arm), share of the forearm, share of the hand.
-  // uRig: head, then upper arm, forearm and hand, left and right
-  const RIG = `uniform vec4 uLive,uBody;uniform mat4 uRig[7];attribute vec3 aRig;
-    mat4 rig(){ float a=aRig.x,f=aRig.y,h=aRig.z; if(a<.5)return mat4(1.); if(a<1.5)return mat4(1.)*(1.-f)+uRig[0]*f;
-      float s=(a<2.5?a-2.:a-3.)*2.5;   // what is left with the trunk, so the sleeve stays sewn on
-       if(a<2.5)return mat4(1.)*s+(uRig[1]*(1.-f)+uRig[2]*(f-h)+uRig[3]*h)*(1.-s); return mat4(1.)*s+(uRig[4]*(1.-f)+uRig[5]*(f-h)+uRig[6]*h)*(1.-s); }`;
-  const LIVE = `{ if(aRig.x>.5)transformed=(rig()*vec4(transformed,1.)).xyz; vec3 q=transformed; float k=smoothstep(3.4,5.,length(vec2(q.y-.6,q.z))),t=uLive.x,e=uLive.y*k;
+  // Head, arms, trunk and legs turn on joints. aRig: which part (0 trunk, 1 head, 2 left arm, 3 right arm, 4 left leg, 5 right leg),
+  // share of the forearm or shin, share of the hand or foot.
+  // uRig: 0 head, 1 to 3 and 4 to 6 upper arm, forearm and hand (left, right), 7 trunk, 8 to 10 and 11 to 13 thigh, shin and foot (left, right)
+  const RIG = `uniform vec4 uLive,uBody;uniform mat4 uRig[14];attribute vec3 aRig;
+    mat4 rig(float y){ float a=aRig.x,f=aRig.y,h=aRig.z,w=1.-smoothstep(.8,1.9,y); mat4 I=mat4(1.),B=uRig[7]*w+I*(1.-w);   // the trunk also takes the risers along, less and less toward the lines
+      if(a<.5)return B; if(a<1.5)return B*(I*(1.-f)+uRig[0]*f);
+      float s=(a<2.5?a-2.:a<3.5?a-3.:a<4.5?a-4.:a-5.)*2.5,r=1.-s;   // what is left with the trunk, so sleeves and trousers stay sewn on
+      if(a<2.5)return B*(I*s+(uRig[1]*(1.-f)+uRig[2]*(f-h)+uRig[3]*h)*r); if(a<3.5)return B*(I*s+(uRig[4]*(1.-f)+uRig[5]*(f-h)+uRig[6]*h)*r);
+      if(a<4.5)return B*s+(uRig[8]*(1.-f)+uRig[9]*(f-h)+uRig[10]*h)*r; return B*s+(uRig[11]*(1.-f)+uRig[12]*(f-h)+uRig[13]*h)*r; }`;
+  const LIVE = `{ transformed=(rig(position.y)*vec4(transformed,1.)).xyz; vec3 q=transformed; float k=smoothstep(3.4,5.,length(vec2(q.y-.6,q.z))),t=uLive.x,e=uLive.y*k;
     float tail=1.-smoothstep(-1.9,.6,q.x),r=sin(q.z*2.6+q.x*1.7-t*6.5)*.6+sin(q.z*5.3-q.x*3.1-t*11.)*.4;
     transformed.y+=e*r*(.35+tail)-uBody.z*k*abs(q.z)*.22;
     transformed.x-=uBody.z*k*abs(q.z)*.26;
@@ -79,8 +82,8 @@ window.Craft = (() => {
     transformed.x+=l*(uLive.z+clamp(q.z*9.,-1.,1.)*smoothstep(-.2,0.,q.x)*uBody.y); transformed.z+=l*uLive.w;
     transformed.y-=uBody.x*smoothstep(-1.42,-.72,q.y); transformed.x+=uBody.x*.75*exp(-pow((q.y+1.02)/.24,2.)); }`;
   const RIPPLE = `{ float k=smoothstep(3.4,5.,length(vec2(position.y-.6,position.z)))*uLive.y,t=uLive.x;
-    float a=cos(position.z*2.6+position.x*1.7-t*6.5)*.6,b=cos(position.z*5.3-position.x*3.1-t*11.)*.4; objectNormal-=k*3.2*vec3(1.7*a-3.1*b,0.,2.6*a+5.3*b); if(aRig.x>.5)objectNormal=mat3(rig())*objectNormal; }`;
-  const still = () => ({ uLive: { value: new T.Vector4(0, 0, 0, 0) }, uBody: { value: new T.Vector4(0, 0, 0, 0) }, uRig: { value: Array.from({ length: 7 }, () => new T.Matrix4) }, ...window.Cloth?.uniforms() });
+    float a=cos(position.z*2.6+position.x*1.7-t*6.5)*.6,b=cos(position.z*5.3-position.x*3.1-t*11.)*.4; objectNormal-=k*3.2*vec3(1.7*a-3.1*b,0.,2.6*a+5.3*b); mat4 rm=rig(position.y); objectNormal=mat3(rm[0].xyz,rm[1].xyz,rm[2].xyz)*objectNormal; }`;
+  const still = () => ({ uLive: { value: new T.Vector4(0, 0, 0, 0) }, uBody: { value: new T.Vector4(0, 0, 0, 0) }, uRig: { value: Array.from({ length: 14 }, () => new T.Matrix4) }, ...window.Cloth?.uniforms() });
   const alive = (m, u) => chain(m, 'alive', s => {
     Object.assign(s.uniforms, u); const N = window.Cloth && u.uNet ? window.Cloth : null;      // the cloth net (cloth.js) comes last, on top of everything else
     s.vertexShader = put(put(put(s.vertexShader, 'common', RIG + (N ? '\n' + N.HEAD : '')), 'beginnormal_vertex', RIPPLE), 'morphtarget_vertex', (N ? 'netP=transformed;\n' : '') + LIVE);
@@ -119,7 +122,7 @@ window.Craft = (() => {
     }
   }
   // Put the head and the arms in place. o: yaw (right is +), nod (down is +), tip, and for each hand [left, right]:
-  // pull (0 to 1, as the ring is drawn) and hold (0 hand on the riser, 1 hand in the ring)
+  // pull (0 to 1, as the ring is drawn) and hold (0 hand on the riser, 1 hand in the ring). at: [{p, k}, ...] another place to reach for, k from 0 to 1
   const reach = (() => {
     const v = (x, y, z) => new T.Vector3(x, y, z), S0 = v(), E0 = v(), W0 = v(), S1 = v(), E1 = v(), W1 = v(), G1 = v(), d = v(), pole = v(), f0 = v(), f1 = v(), t = v(), q = new T.Quaternion, qf = new T.Quaternion, qh = new T.Quaternion, I = new T.Quaternion, eu = new T.Euler;
     const set = (m, from, to, q) => m.makeRotationFromQuaternion(q).setPosition(t.copy(from).applyQuaternion(q).negate().add(to));
@@ -130,6 +133,7 @@ window.Craft = (() => {
         S0.set(-.005, -.07, .205 * s); E0.set(-.036, .22, .252 * s); W0.set(-.046, .43, .253 * s);
         const a = E0.distanceTo(S0), b = W0.distanceTo(E0);
         G1.set(-.07 + .12 * p, .632 - .78 * p, (.27 + .10 * p) * s).lerp(t.set(.085, .30, .2 * s), 1 - e).add(t.set(.05 * bow, 0, .06 * bow * s));
+        const go = o.at?.[i]; if (go?.k > 0) window.Gait.warp(G1, go.p, go.k, [.12, .02, .05], s);
         qh.copy(I);
         for (let k = 0; k < 4; k++) {
           W1.set(-.045, .14, -.005 * s).applyQuaternion(qh).negate().add(G1); S1.copy(S0); S1.y += .03 * e;
@@ -144,6 +148,25 @@ window.Craft = (() => {
         q.setFromUnitVectors(f0.copy(E0).sub(S0).normalize(), f1.copy(E1).sub(S1).normalize());
         set(M[1 + i * 3], S0, S1, q); set(M[2 + i * 3], E0, E1, qf); set(M[3 + i * 3], W0, W1, qh);
       }
+    };
+  })();
+  // Put the trunk and the legs in place. o: trunk (matrix), hip (turn of the hips against the trunk), pole (where the knees point),
+  // foot: for left and right the place p and the turn q of the ankle, in the space of the model. The knees are found from the hips and the
+  // ankles, so a planted foot stays where it is whatever the body does. Gives the two knees back
+  const legs = (() => {
+    const v = (x, y, z) => new T.Vector3(x, y, z), Q = () => new T.Quaternion, TH = .42, SH = .39, m = new T.Matrix4, d = v(), k = v(), c = v(), t = v(), a = v(), b = v(), n = v(), S = v(), J = [v(), v()], q = Q(), Z = v(0, 0, 1), Y = v(0, 1, 0);
+    const turn = (q, d, n) => q.setFromRotationMatrix(m.makeBasis(d, n, c.crossVectors(d, n)));
+    const solve = (S, E, pole, J, a, b, n) => { d.copy(E).sub(S); const D = Math.max(.12, Math.min((TH + SH) * .997, d.length())); d.normalize(); const x = (TH * TH - SH * SH + D * D) / (2 * D), h = Math.sqrt(Math.max(0, TH * TH - x * x));
+      k.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); J.copy(S).addScaledVector(d, x).addScaledVector(k, h); E.copy(S).addScaledVector(d, D); a.copy(J).sub(S).normalize(); b.copy(E).sub(J).normalize(); n.crossVectors(k, d).normalize() };
+    const R = [-1, 1].map(s => { const S = v(-.005, -.66, s * .1), E = v(.1, -1.4, s * .13), J = v(); solve(S, E, v(1, 0, s * .12), J, a, b, n); return { S, J, E, u: turn(Q(), a, n).invert(), f: turn(Q(), b, n).invert(), t: Q().setFromAxisAngle(Y, -s * .12).multiply(q.setFromAxisAngle(Z, -.25)).invert() } });
+    const set = (M, from, to, q) => M.makeRotationFromQuaternion(q).setPosition(t.copy(from).applyQuaternion(q).negate().add(to));
+    return (u, o) => {
+      const M = u.uRig.value; M[7].copy(o.trunk); const cs = Math.cos(o.hip || 0), sn = Math.sin(o.hip || 0);
+      for (let i = 0; i < 2; i++) {
+        const r = R[i], F = o.foot[i], z = r.S.z; S.set(-.005 + z * sn, -.66, z * cs).applyMatrix4(o.trunk); solve(S, F.p, o.pole[i], J[i], a, b, n);
+        set(M[8 + i * 3], r.S, S, turn(q, a, n).multiply(r.u)); set(M[9 + i * 3], r.J, J[i], turn(q, b, n).multiply(r.f)); set(M[10 + i * 3], r.E, F.p, q.copy(F.q).multiply(r.t));
+      }
+      return J;
     };
   })();
   // relief seen from three sides, so it needs no unwrapped model. size: meters for one repeat
@@ -365,5 +388,5 @@ window.Craft = (() => {
     };
   }
 
-  return { alive, wing, still, joints, reach, map, bevel, rod, detail, wrap, earth, shade, leaf, grass, broadleaf, conifer, rock, tuft, many, ridge, plane, house, field, loft, join, noise, dice };
+  return { alive, wing, still, joints, reach, legs, map, bevel, rod, detail, wrap, earth, shade, leaf, grass, broadleaf, conifer, rock, tuft, many, ridge, plane, house, field, loft, join, noise, dice };
 })();

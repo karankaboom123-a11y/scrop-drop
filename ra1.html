@@ -548,7 +548,7 @@ $('vs').onclick = e => { const k = e.target.closest('[data-pn]')?.dataset.pn; if
 drawList();
 info();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script><script src="film.js"></script><script src="cloth.js"></script><script src="craft.js"></script><script src="colors.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script><script src="film.js"></script><script src="cloth.js"></script><script src="gait.js"></script><script src="craft.js"></script><script src="colors.js"></script>
 <script>
 // RA-1 teaching model: scene, soldier, canopy physics-style animation. Uses global THREE plus the page state above
 {
@@ -756,14 +756,14 @@ const kv=(k,t)=>{const a=TR[k];if(t<=a[0][0])return a[0][1];for(let i=1;i<a.leng
 const ring=(t,t0,A,d,w)=>t<t0?0:A*Math.exp(-d*(t-t0))*Math.sin(w*(t-t0));
 let cu={},yaw=0,TT=HOLD[4],play=false,all=false,rate=1;const ST0={};
 // ---- landing: rucksack lowered, flare, touchdown, walk out, canopy collapse
-const LD=14.6,PRE=4,ease=(a,b,x)=>sm((x-a)/(b-a)),LA=(()=>{const tf=2.55,D=1/60;let h=3.72+4.5*tf,x=0,TD=null;const S=[];for(let i=0;i<=(LD-PRE)*60;i++){const t=i*D,f=ease(tf,tf+1.45,t);let vd=mixn(4.5,.45,f),vx=mixn(6.6,1.9,ease(tf,tf+1.7,t));if(TD===null&&h<=0)TD=t;if(TD!==null){vd=0;h=0;vx=1.9*(1-ease(TD+.5,TD+1.75,t))}S.push([t,x,h]);h=Math.max(0,h-vd*D);x+=vx*D}const XE=S[S.length-1][1];S.forEach(s=>s[1]-=XE);const at=t=>S[Math.max(0,Math.min(S.length-1,Math.round(t*60)))],xt=at(TD)[1],st=a=>at(a)[1]+.26*(1-ease(TD+.4,TD+1.8,a)*.75),pl=[[[TD,xt+.16],[TD+.86,st(TD+.86)],[TD+1.62,st(TD+1.62)]],[[TD+.42,st(TD+.42)+.02],[TD+1.28,st(TD+1.28)+.02]]];let rx=null,rl=null;S.forEach(s=>{const gy=-1.29-s[2];if(gy<-5.27){rx=s[1];s[3]=0}else{if(rl===null)rl=s[0];const dy=-.6-(gy+.2);rx=Math.max(rx,s[1]-Math.sqrt(Math.max(.05,4.72*4.72-dy*dy)))}s[3]=rx});return{S,TD,tf,at,pl,rl}})();
-function landing(lt){const t=lt-PRE,{TD,tf,at,pl,rl}=LA,d={a:0,hm:0,mp:0,p:1,b:1,l:1,o:1,s:0,g:1,tl:.06,tr:.06,bank:0,yr:0,gy:-20,bend:0,mal:0,cr:0,cp:0,rr:0,rp:0,c:0,r:0,rl:0,f:0,vf:0,by:0,bz:0,hy:0,hp:0,col:0,settle:0,wt:100+lt,h:0,x:0,H:null};const q=t<0?[0,at(0)[1]+6.6*t,at(0)[2]-4.5*t]:at(t),x=q[1],h=q[2];d.h=h;d.x=x;const T=t-TD,f=ease(tf,tf+1.45,t);
+const LD=14.6,PRE=4,ease=(a,b,x)=>sm((x-a)/(b-a)),LA=(()=>{const tf=2.55,D=1/60;let h=3.72+4.5*tf,x=0,TD=null,xt=0,G;const S=[];for(let i=0;i<=(LD-PRE)*60;i++){const t=i*D,f=ease(tf,tf+1.45,t);let vd=mixn(4.5,.45,f),vx=mixn(6.6,2.1,ease(tf,tf+1.7,t));if(TD===null&&h<=0){TD=t;xt=x;G=Gait.land({v:vx,vs:vd,turn:-.8,start:.9,lean:0})}if(TD!==null){vd=vx=h=0;x=xt+G.at(t-TD).x}S.push([t,x,h]);h=Math.max(0,h-vd*D);x+=vx*D}const XE=S[S.length-1][1];S.forEach(s=>s[1]-=XE);xt-=XE;const at=t=>S[Math.max(0,Math.min(S.length-1,Math.round(t*60)))];let rx=null,rl=null;S.forEach(s=>{const gy=-1.29-s[2];if(gy<-5.27){rx=s[1];s[3]=0}else{if(rl===null)rl=s[0];const dy=-.6-(gy+.2);rx=Math.max(rx,s[1]-Math.sqrt(Math.max(.05,4.72*4.72-dy*dy)))}s[3]=rx});return{S,TD,tf,at,rl,G,xt}})();
+function landing(lt){const t=lt-PRE,{TD,tf,at,rl}=LA,g=t>TD?LA.G.at(t-TD):null,d={a:0,hm:0,mp:0,p:1,b:1,l:1,o:1,s:0,g:1,tl:.06,tr:.06,bank:0,yr:0,gy:-20,bend:0,mal:0,cr:0,cp:0,rr:0,rp:0,c:0,r:0,rl:0,f:0,vf:0,by:0,bz:0,hy:0,hp:0,col:0,settle:0,wt:100+lt,h:0,x:0,H:null};const q=t<0?[0,at(0)[1]+6.6*t,at(0)[2]-4.5*t]:at(t),x=g?LA.xt+g.x:q[1],h=q[2];d.h=h;d.x=x;const T=t-TD,f=ease(tf,tf+1.45,t);
  const look=ease(.2,.7,lt)*(1-ease(3,3.6,lt)),hh=ease(.5,1.1,lt)*(1-ease(2.2,2.9,lt)),pull=ease(1.15,1.4,lt),t0=1.3,L=4.35;
  d.sw=.02*Math.sin(lt*1.1)*(1-ease(tf-.5,tf,t))+.17*ease(tf+.15,tf+1,t)*(1-ease(tf+1.05,TD-.02,t));d.tl=d.tr=mixn(.06,1,f);d.hp=T<0?mixn(-.1,-.3,ease(TD,TD+.3,t))-.45*look:-.3*(1-ease(1.6,2.2,T));if(hh)d.H=[.17+.1*pull,-.6+.05*pull,.21+.1*pull,hh];
  // rucksack
  if(lt<t0)d.rk=[0,0,0,0,0,0];else{const u=lt-t0,tt=Math.sqrt(2*L/9),gy=-1.29-h;if(u<tt)d.rk=[-.27-.35*u,-.92-4.5*u*u,.05*u,.5*u,.25*u,1];else if(gy<-5.27){const w=u-tt,b=.2*Math.exp(-2.6*w)*Math.abs(Math.cos(9*w)),s=.3*Math.exp(-.35*w)*Math.sin(1.45*w+.35),z=.12*Math.exp(-.35*w)*Math.sin(1.45*w+1.2),e=ease(0,.35,w);d.rk=[mixn(-.27-.35*tt,s*L*.55,e),-.92-L+b,mixn(.05*tt,z*L*.5,e),mixn(.5*tt,-s*.8,e),mixn(.25*tt,z,e),1]}else{const k=ease(0,.45,t-rl);d.rk=[q[3]-x,gy-.03*k+.1*Math.abs(Math.sin(9*(t-rl)))*Math.exp(-5*(t-rl)),0,1.38*k,0,1]}}
- if(T>0){const u=T-.55;d.col=u<0?0:1.86*Math.pow(ease(0,2.7,u),1.25);d.settle=ease(1.5,3.1,u);d.o=mixn(1,.42,ease(.1,2.3,u));d.sp=mixn(1,.86,ease(.4,2.6,u));d.wt=PRE+100+TD+(u<2?T:2.55+(1-Math.exp(-(u-2)*.9))/.9);d.g=1-ease(.9,1.5,T);d.p=mixn(1,.5,ease(.3,2.4,u));d.by=-.272*Math.exp(-3.2*T)*Math.sin(Math.min(Math.PI,T*7+.2))-.035*Math.abs(Math.sin(Math.PI*T/.43))*(1-ease(1.4,1.8,T))-.02;d.bz=-.1*ease(0,.25,T)*(1-ease(1.2,2,T));d.hy=ease(2.6,3.6,T);const e=ease(1.2,2,T);if(e)d.H=[.12,-.58,.3,e]}
- d.F=[0,1].map(l=>{const s=l?1:-1,z=s*.13,gx=-1.462;if(T<0){const r=ease(tf,TD-.15,t);return[mixn(.12,.17,r)-(l?.03:0),-1.43,s*mixn(.13,.1,r),r,mixn(-.25,.12,r)]}const p=pl[l],cur=p.filter(a=>a[0]<=t),nx=p.find(a=>a[0]>t);if(!cur.length){const u=ease(0,p[0][0]-TD,T);return[mixn(.14,p[0][1]-x,u),mixn(-1.4,gx,u)+.1*Math.sin(Math.PI*u),z,1,.05]}const px=cur[cur.length-1][1];if(nx&&nx[0]-t<.4){const u=1-(nx[0]-t)/.4;return[mixn(px,nx[1],sm(u))-x,gx+.17*Math.sin(Math.PI*u),z,1,u<.67?-.55*Math.sin(Math.PI*u*1.5):.15]}return[px-x,gx,z,1,0]});return d}
+ if(T>0){const u=T-.55;d.col=u<0?0:1.86*Math.pow(ease(0,2.7,u),1.25);d.settle=ease(1.5,3.1,u);d.o=mixn(1,.42,ease(.1,2.3,u));d.sp=mixn(1,.86,ease(.4,2.6,u));d.wt=PRE+100+TD+(u<2?T:2.55+(1-Math.exp(-(u-2)*.9))/.9);d.g=1-ease(.9,1.5,T);d.p=mixn(1,.5,ease(.3,2.4,u));d.G=g;d.ge=ease(0,.16,T);d.hy=.95*ease(1.9,2.8,T)+g.chest;d.hp+=.7*g.head;d.tl-=.14*Math.max(0,-g.arm);d.tr-=.14*Math.max(0,g.arm);const e=ease(.9,1.6,T);if(e)d.H=[.12,-.58,.3,e]}
+ d.F=[0,1].map(l=>{const s=l?1:-1;const r=g?1:ease(tf,TD-.15,t),a=[mixn(.12,.17,r)-(l?0:.05),-1.43,s*mixn(.13,.1,r),r,mixn(-.25,.12,r),0];if(!g)return a;const f=g.f[l],e=d.ge;return[mixn(a[0],f[0]-g.x,e),mixn(a[1],f[1]-1.56,e),mixn(a[2],f[2],e),1,mixn(a[4],f[3],e),f[4]]});return d}
 function fold(p,col,st){const ca=Math.cos(col),sa=Math.sin(col),y=p.y-.05,X=ca*p.x-sa*y,Y=sa*p.x+ca*y+.05,z=p.z,G=-1.55,b=.05+.17*(1+Math.sin(X*2.7+z*1.9)*Math.cos(z*3.1-X*1.3))+.09*(1+Math.sin(X*6+z*4.3)*Math.sin(z*5-X*2)),dd=Math.hypot(X,Y)<1.1?0:st,lim=G+b*Math.min(1,Math.hypot(X,z)/3);let Y2=G+(Y-G)*(1-.93*dd);if(Y2<lim+.3){const k=Math.max(0,(lim+.3-Y2)/.6);Y2=Math.max(Y2+.18*k*k,lim)}return p.set(X,Y2,z*(1+.05*dd))}
 const fv=V();function collapse(col,st){const o=hold.position,geo=(g,n)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++){fv.fromBufferAttribute(p,i).add(o);fold(fv,col,st).sub(o);p.setXYZ(i,fv.x,fv.y,fv.z)}p.needsUpdate=true;if(n&&!SOFT)g.computeVertexNormals()};W.S.forEach(q=>geo(q[0].geometry,1));W.RB.forEach(q=>q[0].visible&&geo(q[0].geometry,1));geo(slg,1);geo(W.L.geometry);geo(bl.geometry);const qz=new T.Quaternion().setFromAxisAngle(V(0,0,1),col),mv=(g,off)=>{g.position.copy(fold(g.position.clone().add(off),col,st).sub(off));g.quaternion.premultiply(qz)},z0=V();[pc,bri,bag].forEach(g=>mv(g,z0));ris.forEach(q=>{mv(q.m,z0);mv(q.k,z0)});tgs.forEach(g=>mv(g,o));gr.forEach(g=>mv(g,o))}
 // ---- real cloth. pose() says where the canopy should be; the net in cloth.js gets there by physics (weight, stretch, lines, air, ground).
@@ -799,7 +799,7 @@ const NET=window.Cloth&&(()=>{
 })();
 // ---- weight in the limbs. A hand or a foot is drawn to its place by a spring in the world, so it trails when the body swings and overshoots a little.
 // grip 1 holds it exactly there: a hand on a handle or toggle, a foot on the ground
-let NT=0,SD=0;const LIMB={},HS=[0,0,0,0];
+let NT=0,SD=0;const LIMB={},HS=[0,0,0,0],GR=[0,0],FQ=new T.Quaternion(),FE=new T.Euler();
 function follow(k,p,w,z,grip){
  const G=bod.localToWorld(p.clone()),s=LIMB[k]||(LIMB[k]={p:G.clone(),v:V(),T:G.clone()});
  if(still||s.T.distanceTo(G)>.4){s.p.copy(G);s.v.set(0,0,0)}
@@ -818,17 +818,29 @@ function pose(t,tm,dt){const c=cu;SOFT=!!NET&&!still;SD=cl(tm-NT,0,.05);if(tm<NT
  const cc=Math.min(1,c.c),fx=-c.c*7,fy=c.c*9;hold.position.set(fx,.62-.5*(1-Math.min(1,c.l*2))+fy,-c.c*2.5);hold.rotation.set(c.c*.7,c.c*1.2,c.c*.6);W.g.visible=c.l>.04;const vis=c.o>.02;W.S.forEach(q=>q[0].visible=vis);if(W.g.visible)fly(W,{o:c.o,l:Math.max(.02,c.l),tl:c.tl*(c.o>.8),tr:c.tr*(c.o>.8),mal:c.mal,tm:wb,tw:0});if(!vis)[...W.S,...W.RB].forEach(q=>q[0].visible=false);
  rhold.visible=c.rl>.03;if(rhold.visible){fly(RW,{o:c.r,l:.94*Math.max(.02,c.rl),tl:0,tr:0,mal:0,tm:wb+5,tw:0});RW.S.forEach(q=>q[0].visible=c.r>.02);if(c.r<=.02)RW.RB.forEach(q=>q[0].visible=false)}
  // body attitude
- const buf=freeb*(.035*Math.sin(tm*5.1)+.02*Math.sin(tm*8.3));bod.rotation.set(freeb*.05*Math.sin(tm*2.2),0,-c.a*1.38+buf);bod.position.set(0,-c.bend*.2,0);hd.rotation.set(0,0,c.a*.5+(t>10.2&&t<13?.35*sm((t-10.4)/.6)*(1-sm((t-12)/.8)):0)-(t>21&&t<25?.18:0));hd.rotation.y=(t>15&&t<20?-.45*c.bank:0);if(OV){hd.rotation.set(0,OV.hy,OV.hp);bod.position.y=OV.by;bod.rotation.z=OV.bz}if(freeb){hd.rotation.x=freeb*.03*Math.sin(tm*6.1);hd.rotation.z+=freeb*.025*Math.sin(tm*9.7+1)}nodding();piv.updateMatrixWorld(true);
+ const buf=freeb*(.035*Math.sin(tm*5.1)+.02*Math.sin(tm*8.3));bod.rotation.set(freeb*.05*Math.sin(tm*2.2),0,-c.a*1.38+buf);bod.position.set(0,-c.bend*.2,0);hd.rotation.set(0,0,c.a*.5+(t>10.2&&t<13?.35*sm((t-10.4)/.6)*(1-sm((t-12)/.8)):0)-(t>21&&t<25?.18:0));hd.rotation.y=(t>15&&t<20?-.45*c.bank:0);if(OV)hd.rotation.set(0,OV.hy,OV.hp);
+	 // layers on top of the pose, for the eye only. In a turn the head goes first, then the chest, the hips and the legs. twist: hips against the shoulders
+	 let twist=0,cross=0;bod.rotation.order='XYZ';const G=OV&&OV.G;
+	 if(G){const e=OV.ge;bod.rotation.order='YXZ';bod.rotation.set(G.roll*e,-(G.y+G.chest)*e,-G.lean*e);const h=V(-.005,-.66,0).applyQuaternion(bod.quaternion);bod.position.set(-.005-h.x,G.H-1.56-h.y,G.z-h.z);twist=-(G.pel-G.chest)*e}
+	 else if(!OV&&t>15&&t<21.9){const k=a=>kv('bank',t-a);cross=k(.32);bod.rotation.x+=.14*k(.08);bod.rotation.y-=.17*k(-.12);twist=-.22*(k(.3)-k(-.12))+.10*k(.2)}
+	 else if(freeb)twist=.24*c.hm*(1-c.mp*.6)-.2*c.rr+.2*c.cr;
+	 else if(t<1.5&&w){bod.position.z=.011*Math.sin(tm*.62);bod.rotation.x=.012*Math.sin(tm*.62-.5);twist=.03*Math.sin(tm*.41)}
+	 legs.forEach(L=>L.S.set(-.005+L.s*.1*Math.sin(twist),-.66,L.s*.1*Math.cos(twist)));
+	 // gear hangs loosely: it comes along late and bounces after a step
+	 {const A=(OV?OV.sw:sw)+bod.rotation.z;if(still||!SD&&Math.abs(GR[0]-A)>.3||Math.abs(GR[0]-A)>1){GR[0]=A;GR[1]=0}else if(SD>0)for(let i=0;i<2;i++){const h=SD/2;GR[1]+=((A-GR[0])*150-GR[1]*5)*h;GR[0]+=GR[1]*h}const j=cl(GR[0]-A,-.2,.2)*(t<1.5?0:1),b=G?G.gear:0;wp.rotation.set(.06+b*.5,0,.1+j*.7);wp.position.y=-.5+b*.22;nav.rotation.z=.85+j*.5-b*1.6}if(freeb){hd.rotation.x=freeb*.03*Math.sin(tm*6.1);hd.rotation.z+=freeb*.025*Math.sin(tm*9.7+1)}nodding();piv.updateMatrixWorld(true);
  // toggles and brake lines
  const show=(OV||c.o>.72)&&c.c<.02&&!c.mal,ba=bl.geometry.attributes.position.array;let n=0;Q={o:c.o,l:Math.max(.02,c.l),tl:c.tl,tr:c.tr,mal:0,tm:wb,tw:0};tgs.forEach((g,i)=>{const s=i?1:-1,p=i?c.tr:c.tl,H=[-.07+.12*p,mixn(.02,-.0,0)+.06*(1-p)-p*.72,s*(.27+.1*p)];g.position.set(...H);g.visible=show;const T5=[.28,.45,.62,.79,.95].map(f=>[...PW(1,s*f,0)]),m=[0,1,2].map(k=>T5.reduce((a,q)=>a+q[k],0)/5),J=[H[0],H[1]+.09,H[2]].map((v,k)=>v+(m[k]-v)*.52);ba.set([H[0],H[1]+.09,H[2],...J],n);n+=6;for(const q of T5){ba.set([...J,...q],n);n+=6}});bl.geometry.attributes.position.needsUpdate=true;bl.visible=show;
  // hands
- const bw=a=>bod.worldToLocal(a.clone());arms.forEach((A,i)=>{const s=A.s,sway=freeb*.03*Math.sin(tm*6+i*2);const st=V(.1+.012*Math.sin(tm*1.4+i),-.56,s*.3),fr=V(.33,.1+sway,s*.56),ri=bw(root.localToWorld(V(.03,.42,s*.22)));const T0=st.lerp(fr,c.a);if(t>7&&t<26.5||t>26.5)T0.lerp(ri,Math.min(1,c.g*2)*(1-c.a));if(c.g>.5){const q=bw(tgs[i].getWorldPosition(V()));T0.lerp(q,(c.g-.5)*2*(show?1:0))}if(i===1){if(c.hm)T0.lerp(V(-.27-.05*c.mp,-.63+.02,.19+.32*c.mp),c.hm);if(c.cr)T0.lerp(V(.185+.3*c.cp,-.33-.2*c.cp,.16+.16*c.cp),c.cr)}else if(c.rr)T0.lerp(V(.19+.3*c.rp,-.33-.18*c.rp,-.16-.16*c.rp),c.rr);if(OV&&OV.H){const h=OV.H;T0.lerp(V(h[0],h[1],s*h[2]),h[3])}
+ const bw=a=>bod.worldToLocal(a.clone());arms.forEach((A,i)=>{const s=A.s,sway=freeb*.03*Math.sin(tm*6+i*2);const st=V(.1+.012*Math.sin(tm*1.4+i),-.56,s*.3),fr=V(.33,.1+sway,s*.56),ri=bw(root.localToWorld(V(.03,.42,s*.22)));const T0=st.lerp(fr,c.a);// each reach is an arc of its own, pulled onto the place where the handle or toggle is right now (Gait.warp)
+	  const wp_=(q,k,arc)=>Gait.warp(T0,q,k,arc,s);
+	  if(t>7&&t<26.5||t>26.5)wp_(ri,Math.min(1,c.g*2)*(1-c.a),[.08,.02,.08]);if(c.g>.5){const q=bw(tgs[i].getWorldPosition(V()));wp_(q,(c.g-.5)*2*(show?1:0),[.05,.05,.05])}if(i===1){if(c.hm)wp_(V(-.27-.05*c.mp,-.63+.02,.19+.32*c.mp),c.hm,[.02,-.04,.12]);if(c.cr)wp_(V(.185+.3*c.cp,-.33-.2*c.cp,.16+.16*c.cp),c.cr,[.10,.03,.05])}else{if(c.hm)T0.add(V(.03,.17,.1).multiplyScalar(c.hm*(1-.6*c.mp)));if(c.rr)wp_(V(.19+.3*c.rp,-.33-.18*c.rp,-.16-.16*c.rp),c.rr,[.10,.03,.05])}
+	  if(OV&&OV.H){const h=OV.H,g=OV.G?OV.G.arm*s:0;wp_(V(h[0]+.2*g,h[1]+.07*Math.abs(g),s*h[2]),h[3],[.1,.02,.06])}
   if(freeb)T0.add(V(.012*Math.sin(tm*13.7+i*2.2),.018*Math.sin(tm*11.3+i*4),.01*Math.sin(tm*17+i)).multiplyScalar(freeb*(1-(i?Math.max(c.hm,c.cr):c.rr))));
   follow('h'+i,T0,13,.5,Math.max(c.g>.5&&show?(c.g-.5)*2:0,i?Math.max(c.hm*(1-c.mp),c.cr*(1-c.cp)):c.rr*(1-c.rp),OV&&OV.H?OV.H[3]*.6:0,t<1.5?1:0));reach(A,T0,V(-.25,-.45,s*.9))});
  hm.visible=t<2.6;hc.visible=t<28.55;hr.visible=t<29.45;
  // legs
- legs.forEach((L,i)=>{const s=L.s,stand=t<1.5||t>24.95&&t<26.5;const hang=V(.1-sw*.7+.03*Math.sin(tm*1.3+i),-1.4,s*.13),fr=V(-.34+freeb*.03*Math.sin(tm*7+i*3),-1.24,s*.27),sd=V(.0,-1.462+c.bend*.2,s*.15+0),fl=V(.2,-1.38,s*.1);let q=hang.lerp(fr,c.a);if(t>21&&t<=24.95)q.lerp(fl,sm((t-22.5)/1.5));if(OV){q=hang;const f=OV.F[i];q.lerp(bw(root.localToWorld(V(f[0],f[1],f[2]))),f[3])}else if(stand){q=sd}if(freeb)q.add(V(.02*Math.sin(tm*12.1+i*2.6),.022*Math.sin(tm*9.3+i*3.7),.012*Math.sin(tm*15+i)).multiplyScalar(freeb));
-  follow('f'+i,q,6.2,.3,OV?OV.F[i][3]:stand?1:0);reach(L,q,V(1,0,s*.12),L.ft);L.ft.rotation.set(0,-s*.12,c.a*-1.0+(OV?OV.F[i][4]:stand?0:-.25*(1-c.a)))});if(SKIN.on)bend();
+ legs.forEach((L,i)=>{const s=L.s,stand=t<1.5||t>24.95&&t<26.5;const hang=V(.1-sw*.7+.03*Math.sin(tm*1.3+i)+cross*(i?.05:.10),-1.4+cross*(i?.05:.01),s*.13-cross*(i?.10:.03)),fr=V(-.34+freeb*.03*Math.sin(tm*7+i*3),-1.24,s*.27),sd=V(.0,-1.462+c.bend*.2,s*.15+0),fl=V(.2,-1.38,s*.1);let q=hang.lerp(fr,c.a);if(t>21&&t<=24.95)q.lerp(fl,sm((t-22.5)/1.5));if(OV){q=hang;const f=OV.F[i];q.lerp(bw(root.localToWorld(V(f[0],f[1],f[2]))),f[3])}else if(stand)q=bw(root.localToWorld(sd));if(freeb)q.add(V(.02*Math.sin(tm*12.1+i*2.6),.022*Math.sin(tm*9.3+i*3.7),.012*Math.sin(tm*15+i)).multiplyScalar(freeb));
+  follow('f'+i,q,6.2,.3,OV?OV.F[i][3]:stand?1:0);reach(L,q,V(1,0,s*.12),L.ft);L.ft.rotation.set(0,-s*.12-(G?OV.F[i][5]:0),c.a*-1.0+(OV?OV.F[i][4]:stand?0:-.25*(1-c.a)));if(G||stand)L.ft.quaternion.premultiply(FQ.copy(bod.quaternion).invert())});if(SKIN.on)bend();
  // rucksack hangs behind the thighs, lowered before landing
  const low=t>21&&t<26.5?sm((t-21.6)/1.6):0;ruck.visible=!(t<1.5);ruck.position.set(-.27+c.a*.02,-.92-low*3.2,0);ruck.rotation.set(0,0,c.a*.12-sw*.5);ropeSet(low);if(OV){const k=OV.rk;piv.updateMatrixWorld(true);if(k[5]){ruck.position.copy(bod.worldToLocal(V(k[0],k[1],k[2])));const bq=new T.Quaternion();bod.getWorldQuaternion(bq);ruck.quaternion.copy(bq.invert()).multiply(new T.Quaternion().setFromEuler(new T.Euler(k[4],0,k[3])))}else{ruck.position.set(-.27,-.92,0);ruck.rotation.set(0,0,0)}ropeSet(k[5])}
  // risers
@@ -1410,6 +1422,8 @@ function lamps(){
 // ---- sounds that belong to moments in the jump
 const EVENTS=[[1.51,'drop'],[3.05,'unlatch'],[7.2,'open'],[21+(PRE+LA.TD)/LD*5.5,'latch'],[28.85,'unlatch'],[31.6,'open']];
 
+// the landing: in close for the steps, then back out for the canopy. Seconds after touchdown, then the view
+const CLOSE=[[-.9,1.32,.03,5.4,V(-.15,-.55,0),1.1],[2.1,1.2,.06,12.5,V(-2.3,-.1,0),1.8]];
 let lt=0,raf=0,shown3d=true,hovN=0;
 function advance(d){
  if(!play)return;
@@ -1428,6 +1442,7 @@ function advance(d){
  const was=TT;
  TT+=d*rate*(TT>=21&&TT<26.5?5.5/LD:1);
  for(const[t,s]of EVENTS)if(was<t&&TT>=t)UI.sfx(s);
+ if(mode==='play'&&step===6&&!sel&&!touched)for(const[T,...v]of CLOSE){const t=21+(PRE+LA.TD+T)/LD*5.5;if(was<t&&TT>=t)aim(...v)}
  if(all){
   if(TT>=END-.02){TT=END-.02;setP(false);UI.sfx('done')}
   const s=segAt(TT);
