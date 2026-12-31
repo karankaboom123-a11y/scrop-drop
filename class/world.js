@@ -70,16 +70,19 @@ const MOVE = {
   air: .55, windAir: .16,                   // bumps in the air: always, and more for each m/s of wind
   ripple: [.016, .026, .15],                // fabric ripples in meters: full speed, deep brakes, stalled
   drag: .075,                               // air drag on the lowered rucksack: it trails a little behind
-  knees: [.10, .055, .42, .34],             // knee bend on landing: least, for each m/s, most, and how low the jumper stays afterwards
+  land: { keep: .9, most: 3.6 },            // walking out the landing (steps, knees and recovery are in ../gait.js): share of the speed that is left, and the most, in m/s
+  lean: { swing: 4.2, calm: .5, roll: .30, cmd: .10, yaw: .20, back: .09 },   // leaning into a turn, on top of the pose: for the bank, for the toggles, shoulders into the turn, back on both brakes
+  late: [1.08, .92],                        // the left and right leg swing at slightly different speeds, so they never move as one piece
   look: { swing: 8.5, calm: .8, side: .7, most: 1.15 },   // the head turns before the canopy does. side, most: how far, in radians
   reach: .45,                               // seconds for a hand to go from the riser into the toggle
   cloth: { full: 13, fallen: 2.4, gust: 3.6, brakes: 4, wind: .35, stall: 12 },   // how hard the air shapes the canopy, up and fallen. How much it is shaken: always, on the brakes, for each m/s of wind, stalled
+  view: { side: 1.15, el: .12, di: 9, low: 1.4 },    // the camera after touchdown: how far round to the side, height angle, distance, height it looks at
   slack: .06,                               // how far a hand in the toggle draws it down by itself
 };
 // a swing: s = [place, speed], pulled toward `to`
 const swing = (s, to, o, dt) => { const w = o.swing; s[1] += ((to - s[0]) * w * w - 2 * o.calm * w * s[1]) * dt; s[0] += s[1] * dt };
 let folds = null; const FOLDS = () => folds || (folds = new T.TextureLoader().load('../ra1-folds.jpg'), folds.wrapS = folds.wrapT = T.RepeatWrapping, folds.anisotropy = 4, folds);
-const UP = V(0, 1, 0), HOOK = V(-.3, -.7, 0);        // HOOK: where the rucksack hangs
+const UP = V(0, 1, 0), HOOK = V(-.3, -.7, 0), HIP = V(-.005, -.66, 0);        // HOOK: where the rucksack hangs
 
 class World {
   constructor(cv) {
@@ -206,7 +209,7 @@ class World {
       G.setIndex(new T.BufferAttribute(e.wide ? new Uint32Array(buf, o + e.i, e.t * 3) : new Uint16Array(buf, o + e.i, e.t * 3), 1));
       G.computeVertexNormals();
       if (e.l !== undefined) { G.morphAttributes.position = [f3(e.l, e.n), f3(e.r, e.n)]; G.morphTargetsRelative = true }
-      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 50), 3)) }
+      if (e.rg !== undefined) { const u = new Uint8Array(buf, o + e.rg, e.n * 3); G.setAttribute('aRig', new T.BufferAttribute(Float32Array.from(u, (v, i) => i % 3 ? v / 255 : v / 45), 3)) }
       const m = new T.MeshStandardMaterial({ vertexColors: true, map: e.tex >= 0 && !e.tri ? this.tex[e.tex] : null, roughness: e.metal ? .34 : e.tag === 'cl' ? .62 : .86, metalness: e.metal ? .75 : 0, side: e.tag === 'cl' ? T.DoubleSide : T.FrontSide, morphTargets: e.l !== undefined });
       if (e.tag === 'cl' && e.tex >= 0) { m.emissive = lin(0x7a7440); m.emissiveIntensity = .07 }
       const u = e.tag === 'ruck' ? rest : live;
@@ -253,10 +256,13 @@ class World {
     this.S.add(g);
     const W = this;
     const ph = this.js.length * 2.1, ro = [0, 0], pi = [0, 0], lf = [0, 0], ls = [0, 0];      // swings: roll, pitch, legs forward, legs sideways
-    const P = V(), vel = V(), A = V(), dir = V(), old = V(), q1 = new T.Quaternion, q2 = new T.Quaternion, e1 = new T.Euler, m4 = new T.Matrix4;
+    const P0 = V(), P = V(), vel = V(), A = V(), dir = V(), old = V(), q1 = new T.Quaternion, q2 = new T.Quaternion, e1 = new T.Euler, m4 = new T.Matrix4;
     let len = 0, tl = 0, was = null, hung = 0;
+    // near jumper: trunk (place and turn), hips against the trunk, both feet. legs: two swings each, forward, and the foot that follows its leg
+    const TM = new T.Matrix4, tp = V(), tq = new T.Quaternion, gq = new T.Quaternion, bq = new T.Quaternion, ln = [[0, 0], [0, 0], [0, 0]], lg = [[0, 0], [0, 0]], toe = [[0, 0], [0, 0]], feet = [0, 1].map(() => ({ p: V(), q: new T.Quaternion })), pole = [-1, 1].map(s => V(1, 0, s * .12)), at = [0, 1].map(() => ({ p: V(), k: 0 })), mw = new T.Matrix4, mb = new T.Matrix4, ONE = V(1, 1, 1);
+    let G = null, st = null;      // the landing (gait.js) and its state now
     const yaw = [0, 0], nod = [0, 0], hold = [0, 0], pull = [0, 0], got = [0, 0]; let since = 0;      // head, hands (0 on the riser, 1 in the toggle)
-    const J = { g, b, rk, rope, low: 0, near, down: 0, f: null,
+    const J = { g, b, rk, rope, low: 0, near, down: 0, f: null, tm: TM, get gait() { return G }, get tl() { return tl }, feet,
       // the flight has moved the jumper to f. live() adds the swinging, once per picture
       set(f) {
         const jump = !was || Math.hypot(f.x - was[0], f.z - was[1]) > 6 || Math.abs(f.h - was[2]) > 5;      // a new start, not a movement
@@ -267,10 +273,14 @@ class World {
           if (J.down && !f.land) { J.down = 0; M.fall.value.x = 0 }                                  // a new flight after a landing: stand the canopy up before posing
           since = yaw[0] = yaw[1] = nod[0] = nod[1] = 0;
           for (let i = 0; i < 2; i++) got[i] = hold[i] = f.h < 60 || Math.max(f.l, f.r, f.cl || 0, f.cr || 0) > .05 ? 1 : 0;       // low, or already braking: the hands are in the toggles
-          ro[0] = f.bank || 0; pi[0] = -(f.pit || 0) * MOVE.pitch.k; ro[1] = pi[1] = lf[0] = lf[1] = ls[0] = ls[1] = 0; len = J.low; hung = 0; tl = 0; J.pose(0) }
+          ro[0] = f.bank || 0; pi[0] = -(f.pit || 0) * MOVE.pitch.k; ro[1] = pi[1] = lf[0] = lf[1] = ls[0] = ls[1] = 0; for (const q of [...ln, ...lg, ...toe]) q[0] = q[1] = 0; len = J.low; hung = 0; tl = 0; J.pose(0) }
         if (near) {
           W.lead = f; W.leadJ = J;
-          if (f.land && !J.down) { J.down = 1; W.touchdown(f) }
+          if (f.land && !J.down) {
+            J.down = 1; W.touchdown(f); tl = 0;
+            const v = f.vx === undefined ? f.hit.gs : f.vx * Math.sin(f.hd) - f.vz * Math.cos(f.hd);                  // backward in a strong wind
+            G = window.Gait ? Gait.land({ v: Math.min(MOVE.land.most, v * MOVE.land.keep), vs: f.hit.vs, kneel: 1, lead: f.r > f.l + .02 ? 1 : 0 }) : null;
+          }
           else if (!f.land && J.down) { J.down = 0; M.fall.value.x = 0; tl = 0 }
         }
       },
@@ -286,6 +296,13 @@ class World {
           const c = v => Math.max(-MOVE.legs.max, Math.min(MOVE.legs.max, v)), k = MOVE.legs.k;
           swing(lf, dead ? 0 : c(-pi[1] * k - pi[0] * .7 + (f.h < 12 ? .1 : .02)), MOVE.legs, d);                  // feet come forward for the landing
           swing(ls, dead ? 0 : c(ro[1] * k), MOVE.legs, d);
+          if (near) {
+            const l = MOVE.lean, cmd = f.r - f.l, both = Math.min(f.l, f.r);                                        // the lean is a layer on top: shoulders first, hips and legs after them
+            swing(ln[0], dead ? 0 : Math.max(-.24, Math.min(.24, (f.bank || 0) * l.roll + cmd * l.cmd)), l, d);
+            swing(ln[1], dead ? 0 : cmd * l.yaw, { swing: l.swing * 1.5, calm: l.calm }, d);
+            swing(ln[2], dead ? 0 : -both * l.back, l, d);
+            for (let i = 0; i < 2; i++) { swing(lg[i], lf[0], { swing: 7 * MOVE.late[i], calm: .3 }, d); swing(toe[i], -lg[i][1] * .35, { swing: 9, calm: .35 }, d) }
+          }
         }
         if (J.down) tl += dt;
         if (near) J.look(d);
@@ -302,7 +319,7 @@ class World {
         }
         const o = MOVE.look; let y = 0, n = .1;
         const side = Math.abs(cmd) > .12 ? Math.sign(cmd) : tc.l !== tc.r ? (tc.r ? 1 : -1) : f.look || 0;
-        if (J.down) { if (tl > 1.3) { y = .95; n = -.05 } else n = .45 }                               // down at the feet, then round to the falling canopy
+        if (J.down) { if (tl > (G ? G.stop + .3 : 1.3)) { y = .95; n = -.05 } else n = tl < .5 ? .45 : .22 }          // down at the feet, ahead while walking, then round to the falling canopy
         else if (f.h < 9 && both > .25) n = .3;                                                          // flare: eyes ahead, a little down
         else if (side) { y = side * Math.min(o.most, o.side + Math.abs(cmd) * .5); n = .14 }
         else if (Math.max(got[0] - hold[0], got[1] - hold[1]) > .05) n = -.4;                              // up at the toggle it reaches for
@@ -324,28 +341,47 @@ class World {
         // swing round a point above the shoulders, so the jumper moves one way and the canopy the other
         const pv = MOVE.pivot * on * Math.max(0, Math.min(1, f.h / 4));
         b.position.set(0, -pv, 0).applyEuler(b.rotation); b.position.y += pv + a * .05 * Math.sin(t * 1.7);
-        // the landing: knees take the shock, then a few steps to lose the speed that is left
-        let kn = 0, step = 0;
-        if (J.down && on) {
-          const gs = Math.min(9, f.hit.gs), run = Math.min(2.6, gs * .42) * (1 - Math.exp(-tl / .5)), n = MOVE.knees;
-          kn = Math.min(n[2], n[0] + n[1] * f.hit.vs) * (tl < .16 ? tl / .16 : Math.exp(-(tl - .16) * 2.6));
-          { const s = Math.max(0, Math.min(1, (tl - 1.1) / 1.5)); kn = Math.max(kn, n[3] * s * s * (3 - 2 * s) + s * .012 * Math.sin(tl * 1.7)) }      // then down low by the canopy, instead of standing stiff
-          step = .24 * Math.min(1, gs / 3) * Math.sin(tl * 10) * Math.exp(-tl / .55);
-          b.position.x += Math.sin(f.hd) * run; b.position.z -= Math.cos(f.hd) * run;
-        }
+        // the landing: knees take the shock, steps lose the speed that is left, then down on one knee by the canopy
+        st = J.down && on && G ? G.at(tl) : null;
+        if (st) { b.position.x += Math.sin(f.hd) * st.x; b.position.z -= Math.cos(f.hd) * st.x }
+        b.updateMatrix();
+        if (near) J.stand(f, on);
         if (near || J === W.js.find(j => !j.near)) {                                       // the light models share one set of values
-          const R = MOVE.ripple, up = near ? 1 - Math.min(1, M.fall.value.x * 1.4) : 1, st = f.st || 0;
-          M.live.uLive.value.set(W.clock % 1000, on * up * (R[0] + (R[1] - R[0]) * br + (R[2] - R[1]) * st), lf[0], ls[0]);
-          M.live.uBody.value.set(kn, step, on * up * st, on * up * Math.sin(t * 1.9));
+          const R = MOVE.ripple, up = near ? 1 - Math.min(1, M.fall.value.x * 1.4) : 1, sl = f.st || 0;
+          M.live.uLive.value.set(W.clock % 1000, on * up * (R[0] + (R[1] - R[0]) * br + (R[2] - R[1]) * sl), near ? 0 : lf[0], near ? 0 : ls[0]);      // the legs of the near jumper have joints
+          M.live.uBody.value.set(0, 0, on * up * sl, on * up * Math.sin(t * 1.9));
         }
         if (near) {
-          for (let i = 0; i < 2; i++) { const h = hold[i], k = Math.max(0, Math.min(1, (h - .5) / .5)); pull[i] = MOVE.slack * h + (1 - MOVE.slack) * k * (i ? f.r : f.l) }
+          for (let i = 0; i < 2; i++) { const h = hold[i], k = Math.max(0, Math.min(1, (h - .5) / .5)); pull[i] = MOVE.slack * h + (1 - MOVE.slack) * k * (i ? f.r : f.l); if (st) pull[i] -= .16 * h * Math.max(0, (i ? 1 : -1) * st.arm) }      // the arms swing against the legs, and the toggles go with the hands
           for (const m of mo) { m.morphTargetInfluences[0] = pull[0]; m.morphTargetInfluences[1] = pull[1] }
-          Craft.reach(M.live, { yaw: yaw[0], nod: nod[0], tip: -ro[0] * .45, pull, hold });
+          Craft.reach(M.live, { yaw: yaw[0] - (st ? st.chest : ln[1][0]), nod: nod[0] - (st ? st.head * .75 : -ln[2][0]), tip: -ro[0] * .45 - ln[0][0], pull, hold, at });      // the head stays level and looks where it wants to
         }
-        b.updateMatrix();
         if (near) J.drape(dt, br);
-        J.hang(dt, kn);
+        J.hang(dt);
+      },
+      // trunk, hips and feet of the near jumper. In the air the lean goes on top of the pose and the legs hang late. On the ground each foot is
+      // held at its place in the world, so it cannot slide, whatever the body above it does
+      stand(f, on) {
+        const near0 = on * Math.max(0, Math.min(1, (12 - f.h) / 9)), pre = near0 * near0 * (3 - 2 * near0); let hip = -ln[1][0] * .5;
+        tq.setFromEuler(e1.set(ln[0][0], -ln[1][0], -ln[2][0], 'YXZ')); tp.set(0, 0, 0);
+        TM.compose(tp, tq, ONE);
+        for (let i = 0; i < 2; i++) {
+          const s = i ? 1 : -1, a = lg[i][0] * 1.3 + pre * .10, c = Math.cos(a), n = Math.sin(a), F = feet[i], x = .105, y = -.74 + pre * .05;           // for the landing: feet together, a little ahead, knees soft, toes up
+          F.p.copy(HIP).applyMatrix4(TM); F.p.x += x * c - y * n; F.p.y += x * n + y * c; F.p.z += s * (.13 - .03 * pre) + ls[0] * MOVE.late[i];
+          F.q.setFromEuler(e1.set(ls[0] * .5, -s * .12, -.25 + a * .8 + toe[i][0] + pre * .34, 'YZX'));
+        }
+        at[0].k = at[1].k = 0;
+        if (st) {
+          const e = Math.min(1, tl / .15), k = e * e * (3 - 2 * e);
+          mw.makeRotationY(Math.PI / 2 - f.hd).setPosition(f.x, 0, f.z); g.updateMatrix(); mb.multiplyMatrices(g.matrix, b.matrix).invert().multiply(mw); bq.setFromRotationMatrix(mb);      // from the ground into the model
+          gq.setFromEuler(e1.set(st.roll, -st.chest, -st.lean, 'YXZ')); P0.copy(HIP).applyQuaternion(gq); P0.set(st.x - .005 - P0.x, st.H - P0.y, st.z - P0.z).applyMatrix4(mb); gq.premultiply(bq);
+          tp.lerp(P0, k); tq.slerp(gq, k); TM.compose(tp, tq, ONE); hip += (-(st.pel - st.chest) - hip) * k;
+          for (let i = 0; i < 2; i++) { const q = st.f[i], s = i ? 1 : -1, F = feet[i]; F.p.lerp(P0.set(q[0], q[1], q[2]).applyMatrix4(mb), k); F.q.slerp(gq.setFromEuler(e1.set(0, -s * .12 - q[4], q[3], 'YZX')).premultiply(bq), k) }
+        }
+        const J2 = Craft.legs(M.live, { trunk: TM, hip, pole, foot: feet });
+        if (st && st.kn > 0) {                                                               // kneeling: the hand on the side of the upright knee rests on it
+          const i = 1 - G.rear, k = Math.max(0, Math.min(1, st.kn * 2.2 - 1.2)); at[i].k = k * k * (3 - 2 * k); at[i].p.copy(J2[i]); at[i].p.x += .02; at[i].p.y += .125; at[i].p.applyMatrix4(mb.copy(TM).invert());
+        }
       },
       // the canopy as real cloth (cloth.js): the flight says where it should be, the net gets there with weight, stretch, wind and ground
       drape(dt, br) {
@@ -356,12 +392,12 @@ class World {
         net.step(dt, m4, { lite: W.plain || W.low, hold: mx(o.full, o.fallen + rest), calm: mx(.2, .9), gust: mx(o.gust + o.brakes * br + o.wind * Math.hypot(w[0], w[1]) + o.stall * (f.st || 0), 1.6 * (1 - rest)), g: 5 * k, air: 1.6 * k * (1 - .6 * rest), wind: [w[0] * .5, 0, w[1] * .5], far: mx(.32, 1.1), squash: mx(.2, .45), floor: J.down ? .12 : null }, J.down ? v => tip(v, F.x, F.y) : null);
       },
       // the lowered rucksack: a weight on a line. It swings, trails, touches down first and is dragged along
-      hang(dt, kn) {
+      hang(dt) {
         const f = J.f;
         len = J.low < .05 ? 0 : Math.max(Math.min(J.low, 4.3), Math.min(len, 4.3));
-        A.copy(HOOK); A.y -= kn; A.applyMatrix4(b.matrix).add(g.position);
+        A.copy(HOOK).applyMatrix4(TM).applyMatrix4(b.matrix).add(g.position);
         rope.visible = len > .2;
-        if (!len) { hung = 0; q1.setFromEuler(e1.set(-ls[0] * .6, 0, lf[0] * .6)); rk.quaternion.copy(q1); rk.position.copy(HOOK).sub(dir.copy(HOOK).applyQuaternion(q1)); rk.position.y -= kn; return }
+        if (!len) { hung = 0; q1.setFromEuler(e1.set(-ls[0] * .6, 0, lf[0] * .6)); rk.quaternion.copy(q1); rk.position.copy(HOOK).sub(dir.copy(HOOK).applyQuaternion(q1)).applyMatrix4(TM); if (near) rk.quaternion.premultiply(tq); return }
         if (!hung || W.still) { P.copy(A); P.y -= W.still ? Math.max(0, Math.min(len, A.y - .25)) : Math.min(len, Math.max(0, A.y - .25)); vel.set(0, 0, 0); if (!hung) vel.set(f.vx || 0, 0, f.vz || 0); hung = 1 }
         else if (dt > 0) {
           for (let i = 0; i < 2; i++) {
@@ -693,6 +729,12 @@ class World {
   // camera: angle round the target (0 looks at the front), height angle and distance, eased
   cam(p, az, el, di, dt, snap) {
     if (this.view === 'wide') { di *= 2.5; el += .2 }
+    // on the ground there is nothing left to steer: go along with the steps and round to the side, or the falling canopy hides the jumper
+    const J = this.leadJ;
+    if (J?.down && J.gait && !this.still) {
+      const s = J.gait.at(J.tl), e = ss(.3, 2.3, J.tl), h = J.f.hd, m = MOVE.view;
+      p = p.clone(); p.x += Math.sin(h) * s.x; p.z -= Math.cos(h) * s.x; p.y += (m.low - p.y) * e; az += m.side * e; el += (m.el - el) * e; di += (m.di - di) * e * (di < 30 ? 1 : 0);
+    }
     const k = snap ? 1 : 1 - Math.exp(-dt * 3.2);
     this.az += wrap(az - this.az) * k;
     this.el += (el - this.el) * k;
@@ -718,7 +760,7 @@ class World {
       // eyes of the jumper: the hands and lines stay in the picture
       const f = this.lead, b = this.leadJ.b;
       b.updateWorldMatrix(true, false);
-      C.position.copy(b.localToWorld(V(.02, .5, 0)));
+      C.position.copy(b.localToWorld(V(.02, .5, 0).applyMatrix4(this.leadJ.tm)));
       C.position.y = Math.max(1.1, C.position.y);
       C.near = .12;
       C.rotation.order = 'YXZ';
@@ -755,6 +797,8 @@ class World {
     if (Math.abs(q.right - z) > .2) { q.left = q.bottom = -z; q.right = q.top = z; q.near = 5; q.far = 130 + 2 * z; q.updateProjectionMatrix() }
 
     this.shades();
+    const hm = first && this.near.live.uRig.value[0], keep = hm && hm.clone();           // through the jumper's own eyes: without the helmet, or it fills the picture when the head nods
+    if (hm) hm.scale(V(0, 0, 0));
     this.R.render(this.S, C);
     if (this.film) {
       const m = this.film;
@@ -762,6 +806,7 @@ class World {
       m.see(this.S, C); Object.assign(m.dof, { f: C.position.distanceTo(this.tg), a: .3, from: 320 });   // only the far background goes soft: field, target and jumpers stay sharp
       m.draw(this.clock);
     }
+    if (hm) hm.copy(keep);
 
     // name tags, kept inside the free part of the screen
     const v = V();
